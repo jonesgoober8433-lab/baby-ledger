@@ -21,6 +21,17 @@ const checkLock = async (uid, pin) => readLock()?.hash === await pinHash(uid, pi
 export const pinDigits = value => value.normalize('NFKC').replace(/\D/g, '').slice(0, 4);
 export const pinInput = id => h('input', {id, class: 'pin', type: 'password', inputmode: 'numeric', autocomplete: 'off', maxlength: '4', placeholder: '請輸入'});
 
+// ---------- 註冊表單的檢查（可在 node 測） ----------
+const TYPOS = {gmial: 'gmail', gamil: 'gmail', yaho: 'yahoo', hotmial: 'hotmail'};
+
+/** Email 網域像打錯字時回傳建議的寫法，否則 null。只是提醒，照樣可以送出 */
+export function emailFix(email) {
+  const m = String(email).trim().toLowerCase().match(/^([^@\s]+)@([^@.\s]+)(\.[^@\s]+)$/);
+  return m && Object.hasOwn(TYPOS, m[2]) ? `${m[1]}@${TYPOS[m[2]]}${m[3]}` : null;
+}
+
+export const passwordProblem = (first, second) => first === second ? '' : '兩次密碼不一樣';
+
 // ---------- 共用 ----------
 function page(root, ...children) {
   root.replaceChildren(h('main', {class: 'page'},
@@ -62,14 +73,14 @@ function field(id, label, props) {
   return {input, nodes: [h('label', {for: id}, label), input]};
 }
 
-function passwordField(autocomplete) {
-  const input = h('input', {id: 'password', type: 'password', required: true, minlength: '6', autocomplete});
+function passwordField(autocomplete, id = 'password', label = '密碼（至少 6 個字）') {
+  const input = h('input', {id, type: 'password', required: true, minlength: '6', autocomplete});
   const eye = h('button', {type: 'button', class: 'eye', onclick: () => {
     const show = input.type === 'password';
     input.type = show ? 'text' : 'password';
     eye.textContent = show ? '隱藏' : '顯示';
   }}, '顯示');
-  return {input, nodes: [h('label', {for: 'password'}, '密碼（至少 6 個字）'), h('div', {class: 'pwbox'}, input, eye)]};
+  return {input, nodes: [h('label', {for: id}, label), h('div', {class: 'pwbox'}, input, eye)]};
 }
 
 const messageLine = () => h('p', {class: 'msg', role: 'alert'});
@@ -107,8 +118,13 @@ export function renderIntro(root, {config, go}) {
 export function renderRegister(root, {store, go}) {
   const name = field('name', '姓名', {autocomplete: 'name', maxlength: '40'});
   const email = field('email', 'Email', {type: 'email', autocomplete: 'username'});
-  const again = field('email2', '再輸入一次 Email', {type: 'email', autocomplete: 'off'});
+  const hint = h('p', {class: 'msg bad', role: 'status'});
+  email.input.addEventListener('input', () => {
+    const fix = emailFix(email.input.value);
+    hint.replaceChildren(...fix ? phrases('Email 是不是打錯了？', `應該是 ${fix}`) : []);
+  });
   const password = passwordField('new-password');
+  const again = passwordField('new-password', 'password2', '再輸入一次密碼');
   const agree = h('input', {type: 'checkbox', id: 'agree'});
   const button = h('button', {class: 'btn', disabled: true}, '註冊');
   const line = messageLine();
@@ -116,12 +132,11 @@ export function renderRegister(root, {store, go}) {
 
   const form = h('form', {class: 'card', onsubmit: submitting(button, line, async () => {
     if (!agree.checked) throw new Error('請先勾選同意');
-    if (email.input.value.trim().toLowerCase() !== again.input.value.trim().toLowerCase()) {
-      throw new Error('兩次 Email 不一樣');
-    }
+    const problem = passwordProblem(password.input.value, again.input.value);
+    if (problem) throw new Error(problem);
     await store.register({name: name.input.value, email: email.input.value, password: password.input.value});
   })},
-    ...name.nodes, ...email.nodes, ...again.nodes, ...password.nodes,
+    ...name.nodes, ...email.nodes, hint, ...password.nodes, ...again.nodes,
     h('label', {class: 'agree', for: 'agree'}, agree, h('span', null, ...phrases(...CONSENT))),
     button, line);
 
