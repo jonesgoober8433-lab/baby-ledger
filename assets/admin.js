@@ -5,7 +5,7 @@ import {createStore} from './store.js';
 import {h, phrases, themeButton, waiting} from './dom.js';
 import {renderLogin, renderLock, hasLock, clearLock} from './auth-ui.js';
 import {renderHealth} from './health.js';
-import {monthSummary, EXPENSE_CATEGORIES, INCOME_CATEGORIES, SAVING_CATEGORY} from './calc.js';
+import {monthSummary, anyoneCrossedMonth, EXPENSE_CATEGORIES, INCOME_CATEGORIES, SAVING_CATEGORY} from './calc.js';
 import {cityState, taipeiDate, PARTS} from './city.js';
 import {money} from './format.js';
 import {toast, splitCategory} from './record.js';
@@ -219,17 +219,24 @@ async function listView(ticket) {
   const pending = members.filter(m => m.status === 'pending');
   const others = members.filter(m => m.status !== 'pending')
     .sort((a, b) => exportLabel(a).localeCompare(exportLabel(b)));
+  const reminder = h('div');
   page('',
     topBar(),
     h('h1', null, `${config.appName} 後台`),
     store.mode === 'demo' && h('p', {class: 'note'}, ...phrases('示範模式：', '只看得到', '這個瀏覽器裡的資料')),
     ...deletedCards(),
+    reminder,
     backupCard(members, backupAt),
     h('h2', null, `待開通（${pending.length}）`),
     pending.length ? h('div', {class: 'cards'}, pending.map(pendingCard)) : h('p', {class: 'note'}, '目前沒有人在等'),
     h('h2', null, `會員與使用狀況（${others.length}）`),
     others.length ? h('div', {class: 'cards'}, others.map(m => memberCard(m, stats.get(m.uid), members)))
       : h('p', {class: 'note'}, '還沒有會員'));
+  // 名單先畫出來再算；算失敗只是沒有提醒
+  anyoneCrossedMonth(store, members).then(crossed => {
+    if (crossed) reminder.append(h('section', {class: 'card', role: 'status'},
+      h('p', {class: 'center-text'}, ...phrases('第一位客戶', '已用到跨月，', '可以請小Edward', '加「本月小結」', '功能了'))));
+  }).catch(error => console.warn(error));
 }
 
 // ---------- 單一客戶（唯讀） ----------

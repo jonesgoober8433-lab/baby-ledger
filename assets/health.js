@@ -4,6 +4,7 @@
 import {emptyFinance, yearSummary, indicators, netWorth, goalStats, changeFixed,
   EXPENSE_CATEGORIES, INCOME_CATEGORIES, SAVING_CATEGORY, TYPES} from './calc.js';
 import {taipeiDate} from './city.js';
+import {createCharts} from './charts.js';
 import {h, phrases} from './dom.js';
 import {money} from './format.js';
 import {toast} from './record.js';
@@ -489,11 +490,12 @@ export async function renderHealth(el, store, uid, {readOnly = false} = {}) {
 
   // ----- 指標與年度統計（跟著年份） -----
 
-  const yearMessage = h('p', {class: 'msg bad', role: 'alert'});
+  const yearMessages = []; // 每個年份切換列下面各一個（圖表視窗裡也有）
+  const yearError = text => yearMessages.forEach(line => { line.textContent = text; });
   let wanted = year;
   async function pickYear(y) {
     wanted = y;
-    yearMessage.textContent = '';
+    yearError('');
     try {
       const loaded = await loadMonths(y);
       if (wanted !== y) return;
@@ -501,14 +503,17 @@ export async function renderHealth(el, store, uid, {readOnly = false} = {}) {
       entries = loaded;
       refresh();
     } catch (error) {
-      if (wanted === y) yearMessage.textContent = error.message;
+      if (wanted === y) yearError(error.message);
     }
   }
   const yearNav = () => {
     const arrow = (delta, label, name) => h('button', {type: 'button', class: 'icon-btn', 'aria-label': name,
       onclick: () => pickYear(wanted + delta)}, label);
     const title = live(h('strong', {'aria-live': 'polite'}), () => `${year} 年`);
-    return h('div', {class: 'month-nav'}, arrow(-1, '‹', '前一年'), title, arrow(1, '›', '後一年'));
+    const line = h('p', {class: 'msg bad', role: 'alert'});
+    yearMessages.push(line);
+    return h('div', null,
+      h('div', {class: 'month-nav'}, arrow(-1, '‹', '前一年'), title, arrow(1, '›', '後一年')), line);
   };
 
   const indicatorList = h('ul', {class: 'cat-list'});
@@ -533,6 +538,15 @@ export async function renderHealth(el, store, uid, {readOnly = false} = {}) {
     h('p', {class: 'note'}, '表格可以左右滑'),
     tableBox);
 
+  // ----- 圖表（打開時才畫） -----
+
+  const charts = createCharts(() => {
+    const summary = yearSummary(entries, finance, year);
+    return {year, summary, finance, raw: indicators(summary, finance), rows: indicatorRows(summary, finance),
+      assetLabels: ASSETS, goalNames: GOALS};
+  }, yearNav());
+  outputs.push(charts.redraw);
+
   // ----- 存檔狀態 -----
 
   const state = h('p', {class: 'save-state', role: 'status'});
@@ -556,7 +570,8 @@ export async function renderHealth(el, store, uid, {readOnly = false} = {}) {
 
   el.replaceChildren(h('h1', null, '財務健檢'),
     h('div', {class: 'stack health'},
-      fixedSection, budgetSection, worthSection, goalSection, indicatorSection, tableSection, yearMessage, state));
+      charts.button, fixedSection, budgetSection, worthSection, goalSection, indicatorSection, tableSection, state,
+      charts.dialog));
   refresh();
   // 上次沒存成功的，打開時直接顯示
   if (saver && Object.keys(saver.pending()).length) saver.flush();

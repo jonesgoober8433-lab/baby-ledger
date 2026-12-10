@@ -118,3 +118,15 @@ export function changeFixed(list, id, newAmount, ym, cycleMonths) {
     return [{...f, endMonth: before}, {...next, id: crypto.randomUUID(), startMonth: ym}];
   });
 }
+
+/** 有沒有任何一位已開通的客戶，記帳跨了兩個不同月份（後台提醒用）。讀不到的人跳過 */
+export async function anyoneCrossedMonth(store, members) {
+  for (const m of members) {
+    if (m.status !== 'approved' || m.isAdmin) continue;
+    try {
+      const months = await store.listMonths(m.uid);
+      if (Object.values(months).filter(list => list?.length).length >= 2) return true;
+    } catch (error) { console.warn(error); }
+  }
+  return false;
+}
