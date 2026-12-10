@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#F6F0E6">
+<title>記帳城後台</title>
+<link rel="icon" href="data:,">
+<script>
+  try { const t = localStorage.getItem('ledger-theme'); if (t) document.documentElement.dataset.theme = t; } catch {}
+</script>
+<link rel="stylesheet" href="assets/style.css">
+<style>
+  /* 後台：手機單欄，寬螢幕卡片排成多欄 */
+  .admin { max-width: 1040px; }
+  .admin.narrow { max-width: 720px; }
+  .admin-top { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 12px; align-items: start; }
+  .who { margin: 0; text-align: center; }
+  .stats { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; margin: 0; padding: 8px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); font-size: 14px; }
+  .stats dt { color: var(--muted); }
+  .stats dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+  .row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .number-row { display: flex; gap: 8px; }
+  .number-row .btn { width: auto; flex: none; }
+  .alert { border-color: var(--bad); }
+  .confirm { display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid var(--bad); border-radius: 12px; }
+  .confirm ul { margin: 0; padding-left: 1.2em; }
+  #detail-health { display: flex; flex-direction: column; gap: 12px; }
+  .entry-text small { white-space: pre-line; }
+  li.entry { cursor: default; }
+</style>
+</head>
+<body>
+<div id="app"><p class="loading">載入中…</p></div>
+<noscript><p class="loading">請開啟 JavaScript</p></noscript>
+<script type="module" src="assets/admin.js"></script>
+</body>
+</html>
