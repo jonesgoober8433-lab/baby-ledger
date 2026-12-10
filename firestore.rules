@@ -181,6 +181,7 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['days', 'last'])
         && isDay(request.resource.data.last)
         && request.resource.data.days is list
+        && request.resource.data.days.size() <= 4000
         && request.resource.data.days.hasOnly([request.resource.data.last]);
       allow update: if canWrite(uid)
         && request.resource.data.keys().hasOnly(['days', 'last'])

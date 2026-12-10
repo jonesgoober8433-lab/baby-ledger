@@ -4,67 +4,84 @@
 
 - 測試：`npm test`（只用 Node 內建的測試工具）
 - 本機試用：在這個資料夾執行 `python3 -m http.server 8777`，打開 http://localhost:8777/
+- 本機用假資料試玩：打開 http://localhost:8777/?demo=1 （會記住，之後都是示範模式；要回正式模式開 `?demo=0`）。
+  只在 localhost／127.0.0.1 有效，放到正式網址上不理會這個參數。
 
 ## 兩種模式
 
 ```
 config.js 的 firebase
    │
-   ├─ null（現在）────▶ 示範模式：資料只存在這個瀏覽器，給你先試用
-   │                     管理員帳號：註冊 admin@demo
+   ├─ null，或本機加 ?demo=1 ─▶ 示範模式：資料只存在這個瀏覽器，給你先試用
+   │                              管理員帳號：註冊 admin@demo
    │
-   └─ 填了設定 ───────▶ 正式模式：Firebase 登入＋Firestore 資料庫
+   └─ 填了設定（現在）────────▶ 正式模式：Firebase 專案 edward-talks-ledger
                           規則：firestore.rules（誰能讀、誰能寫）
                           實測：node tools/rules-check.mjs
 ```
 
 正式模式的資料都放 Firebase（Google 的雲端），網站程式庫本身沒有任何客戶資料。
 
-## 換成正式模式（約 20 分鐘，要你自己在 Firebase 網站點）
+## 換成正式模式（要你自己在 Firebase 網站點）
+
+目前進度（2026-12-10）：
+
+| 步驟 | 狀態 |
+|---|---|
+| 1 建專案 | ✅ 已完成（專案 ID `edward-talks-ledger`） |
+| 2 開啟 Email 登入 | ✅ 已完成 |
+| 3 建資料庫（asia-east1、正式版模式） | ✅ 已完成 |
+| 4 貼上安全規則 | ⬜ 還沒做 |
+| 5 註冊網頁應用程式、設定貼進 config.js | ✅ 已完成 |
+| 6 加授權網域 | ⬜ 還沒確認 |
+| 7 把自己設成管理員 | ⬜ 還沒做 |
+| 8 實測安全規則 | ⬜ 還沒做（第 4、7 步做完才能跑） |
+
+> ⚠️ 第 4 步做完以前，正式模式什麼都存不進去（資料庫全部擋住），這是正常的。想先玩用 `?demo=1`。
 
 > 為什麼要你點：建專案要用你的 Google 帳號登入、同意條款，小Edward 不能代替你。
 > 遇到畫面跟下面寫的不一樣，截圖給小Edward 看就好。
 
-### 第 1 步：建專案
+### 第 1 步：建專案（✅ 已完成）
 
 1. 用電腦打開 https://console.firebase.google.com ，用你的 Google 帳號登入。
-2. 按「建立專案」（或「新增專案」），專案名稱填 `baby-ledger`，按「繼續」。
+2. 按「建立專案」（或「新增專案」），專案名稱填 `edward-talks-ledger`，按「繼續」。
    - 如果名稱被用過，Firebase 會在後面自動加一串字，沒關係。
 3. 問要不要開 Google Analytics：**關掉**，按「建立專案」，等它跑完按「繼續」。
 
-### 第 2 步：開啟 Email 登入
+### 第 2 步：開啟 Email 登入（✅ 已完成）
 
 1. 左邊選單「建構」→「Authentication」→ 按「開始使用」。
 2. 「登入方式」分頁 → 點「電子郵件/密碼」。
 3. 第一個開關「電子郵件/密碼」打開（第二個「電子郵件連結」**不要**開）→「儲存」。
 
-### 第 3 步：建資料庫（放台灣）
+### 第 3 步：建資料庫（放台灣）（✅ 已完成）
 
 1. 左邊選單「建構」→「Firestore Database」→ 按「建立資料庫」。
 2. 如果問版本，選 **Standard（標準版）**。資料庫 ID 保留 `(default)`。
 3. 位置選 **`asia-east1 (Taiwan)`**。⚠️ 位置之後不能改，請確認是 asia-east1。
 4. 安全規則選「**以正式版模式啟動**」（先全部擋住），按「建立」。
 
-### 第 4 步：貼上安全規則
+### 第 4 步：貼上安全規則（⬜ 還沒做）
 
 1. 在 Firestore Database 畫面上方點「規則」分頁。
 2. 把編輯框裡原本的內容**全部刪掉**。
 3. 打開這個資料夾的 `firestore.rules`，**全部複製**，貼進編輯框。
 4. 按「發布」。出現紅字錯誤的話，截圖給小Edward。
 
-### 第 5 步：註冊網頁應用程式、把設定貼進 config.js
+### 第 5 步：註冊網頁應用程式、把設定貼進 config.js（✅ 已完成，config.js 已填好）
 
 1. 左上角齒輪 ⚙️ →「專案設定」→「一般」分頁，往下捲到「你的應用程式」。
-2. 點 `</>`（網頁）圖示。應用程式暱稱填 `baby-ledger`；「Firebase Hosting」**不要勾**；按「註冊應用程式」。
+2. 點 `</>`（網頁）圖示。應用程式暱稱填 `edward-talks-ledger`；「Firebase Hosting」**不要勾**；按「註冊應用程式」。
 3. 畫面會出現一段 `const firebaseConfig = { ... }`。把大括號裡的內容複製給小Edward，
    或自己把 `config.js` 的 `firebase: null,` 換成像這樣（值換成你畫面上的）：
 
    ```js
    firebase: {
      apiKey: '你的 apiKey',
-     authDomain: 'baby-ledger-xxxxx.firebaseapp.com',
-     projectId: 'baby-ledger-xxxxx',
-     storageBucket: 'baby-ledger-xxxxx.firebasestorage.app',
+     authDomain: 'edward-talks-ledger.firebaseapp.com',
+     projectId: 'edward-talks-ledger',
+     storageBucket: 'edward-talks-ledger.firebasestorage.app',
      messagingSenderId: '數字',
      appId: '1:數字:web:英數字',
    },
@@ -74,15 +91,15 @@ config.js 的 firebase
 
 4. 按「前往控制台」。
 
-### 第 6 步：加授權網域（網站正式網址）
+### 第 6 步：加授權網域（網站正式網址）（⬜ 還沒確認）
 
 1. 「Authentication」→「設定」分頁 →「授權網域」→「新增網域」。
 2. 填 `jonesgoober8433-lab.github.io`，按「新增」。
    - `localhost` 預設就在清單裡，本機試用不用另外加。
 
-### 第 7 步：把自己設成管理員
+### 第 7 步：把自己設成管理員（⬜ 還沒做，要先做完第 4 步）
 
-1. 在本機打開 http://localhost:8777/ （config.js 已經貼好設定），用你自己的 Email 註冊一個帳號。
+1. 在本機打開 http://localhost:8777/?demo=0 （確定是正式模式），用你自己的 Email 註冊一個帳號。
    註冊完會停在「等候開通」，這是正常的。
 2. 回 Firebase：「Authentication」→「使用者」分頁，找到你的 Email，複製那一列的「使用者 UID」。
 3. 「Firestore Database」→「資料」分頁 →「開始集合」（或「＋ 新增集合」）：
@@ -94,7 +111,7 @@ config.js 的 firebase
 
 > 管理員只能在 Firebase 主控台這裡加。網站上任何人（包括你自己）都不能把誰設成管理員，這是故意的。
 
-### 第 8 步：實測安全規則（上線前一定要做）
+### 第 8 步：實測安全規則（上線前一定要做）（⬜ 還沒做）
 
 在這個資料夾的終端機執行：
 
@@ -119,6 +136,8 @@ node tools/rules-check.mjs
 - 財務健檢跨裝置合併：只寫有改到的那一項（某筆固定支出、某個預算類別…），不會整塊蓋掉另一台手機的修改。
   同一項被兩台同時改時，後存的贏。
 - 登出：沒有待送的資料就把這台裝置上的暫存清掉（共用電腦不留帳）；還有沒送出的就先留著，下次登入會自己送。
+  清不掉（例如還開著別的分頁）或有資料留著時，畫面會跳一行提示。
+- 後台（名單、看客戶、備份）只讀伺服器，離線時直接說「要連上網路才能讀名單／備份」，不會用暫存做出缺人缺月的備份。
 - 刪除客戶資料：後台按鈕刪 Firestore 的資料；登入帳號要到「Authentication → 使用者」手動刪。
 - Firebase 程式從 `www.gstatic.com/firebasejs/10.12.2/` 載入；要升級版本時，`assets/store-firebase.js` 的 `SDK_URL`
   和 `sw.js` 的 `SDK` 要一起改（`npm test` 會檢查兩邊一致）。

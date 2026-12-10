@@ -188,11 +188,13 @@ export function renderMissing(root, {store, config, logout}) {
     h('button', {type: 'button', class: 'link', onclick: logout}, '登出'));
 }
 
-/** 連不上網路，這台裝置也還沒有資料 */
-export function renderOffline(root, {logout}) {
+/** 連不上網路、這台裝置也還沒有資料；denied：讀會員資料被擋（不是網路問題） */
+export function renderOffline(root, {logout, denied = false}) {
   page(root,
-    h('h1', null, '連不上網路'),
-    h('p', {class: 'lead'}, ...phrases('連上網路後', '會自動繼續')),
+    h('h1', null, denied ? '讀不到會員資料' : '連不上網路'),
+    h('p', {class: 'lead'}, ...(denied
+      ? phrases('系統擋住了讀取，', '請傳訊息給 Edward')
+      : phrases('連上網路後', '會自動繼續'))),
     h('button', {type: 'button', class: 'btn', onclick: () => location.reload()}, '重新整理'),
     h('button', {type: 'button', class: 'link', onclick: logout}, '登出'));
 }

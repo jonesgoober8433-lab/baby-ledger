@@ -128,3 +128,111 @@ test('安全規則：沒有放行全部的寫法，roles 不能寫', () => {
   assert.match(code, /request\.resource\.data\.status == 'pending'/);
   assert.match(code, /request\.resource\.data\.number == null/);
 });
+
+// ---------- 用假的 Firebase 模組跑 firebaseStore（不連網路） ----------
+import {firebaseStore, SERVER_ONLY, LEFT_ON_DEVICE} from '../assets/store-firebase.js';
+import {wantsDemo} from '../assets/store.js';
+
+function fakeSdk({online, user, server = {}, cache = {}, memberError = null, clearFails = false}) {
+  const offline = () => Promise.reject(Object.assign(new Error('Failed to get document because the client is offline.'), {code: 'unavailable'}));
+  const snap = (r, data, fromCache) => ({id: r.id, ref: r, exists: () => data !== undefined, data: () => data, metadata: {fromCache}});
+  const children = (store, path) => Object.keys(store).filter(k => k.startsWith(path + '/') && !k.slice(path.length + 1).includes('/'))
+    .map(k => snap({path: k, id: k.split('/').at(-1)}, store[k], store === cache));
+  const fromServer = r => online ? Promise.resolve(snap(r, server[r.path], false)) : offline();
+  const listServer = q => online ? Promise.resolve({docs: children(server, q.path)}) : offline();
+  let current = user;
+  const subs = new Set();
+  const auth = {get currentUser() { return current; }};
+  return {
+    app: {initializeApp: () => ({})},
+    auth: {
+      getAuth: () => auth,
+      onAuthStateChanged: (a, fn) => { subs.add(fn); queueMicrotask(() => fn(current)); return () => subs.delete(fn); },
+      signOut: async () => { current = null; subs.forEach(fn => fn(null)); },
+    },
+    firestore: {
+      persistentLocalCache: () => ({}), persistentMultipleTabManager: () => ({}),
+      initializeFirestore: () => ({}), getFirestore: () => ({}),
+      doc: (db, ...p) => ({path: p.join('/'), id: p.at(-1)}),
+      collection: (db, ...p) => ({path: p.join('/')}),
+      getDoc: fromServer, getDocFromServer: fromServer,
+      getDocFromCache: r => r.path in cache ? Promise.resolve(snap(r, cache[r.path], true)) : offline(),
+      getDocs: listServer, getDocsFromServer: listServer,
+      getDocsFromCache: q => Promise.resolve({docs: children(cache, q.path)}),
+      onSnapshot: (r, next, error) => {
+        queueMicrotask(() => memberError ? error(memberError) : next(snap(r, cache[r.path] ?? server[r.path], !online)));
+        return () => {};
+      },
+      waitForPendingWrites: async () => {}, terminate: async () => {},
+      clearIndexedDbPersistence: async () => { if (clearFails) throw Object.assign(new Error('x'), {code: 'failed-precondition'}); },
+    },
+  };
+}
+const CONFIG = {firebase: {apiKey: 'x', projectId: 'x'}};
+const firstMember = store => new Promise(resolve => store.onAuth(m => { if (m) resolve(m); }));
+
+test('管理員離線：名單、使用狀況、月份、備份時間不用暫存，直接說要連網路', async t => {
+  t.mock.method(console, 'warn', () => {});
+  const admin = {uid: 'boss', email: 'boss@x.tw'};
+  const cache = {
+    'roles/boss': {admin: true},
+    'members/boss': {uid: 'boss', status: 'approved'},
+    'members/c1': {uid: 'c1', name: '只在暫存的人', createdAt: 1},
+    'usage/c1': {days: ['2026-12-01'], opens: 1, entries: 1, lastAt: 1},
+    'users/c1/months/2026-12': {entries: {}},
+    'meta/backup': {at: 5},
+  };
+  const store = await firebaseStore(CONFIG, fakeSdk({online: false, user: admin, cache}));
+  const me = await firstMember(store);
+  assert.equal(me.isAdmin, true);
+  for (const op of [() => store.listMembers(), () => store.getUsage('c1'), () => store.listMonths('c1'),
+    () => store.getBackupAt(), () => store.getMonth('c1', '2026-12'), () => store.getFinance('c1'),
+    () => store.getMaterialDays('c1'), () => store.setMember('c1', {status: 'approved'})]) {
+    await assert.rejects(op(), new RegExp(SERVER_ONLY));
+  }
+  // 管理員自己的帳一樣可以離線讀（沒看過就當作空的）
+  assert.deepEqual(await store.getMonth('boss', '2026-12'), []);
+});
+
+test('管理員有網路：只讀伺服器的內容', async t => {
+  t.mock.method(console, 'warn', () => {});
+  const admin = {uid: 'boss', email: 'boss@x.tw'};
+  const server = {'roles/boss': {admin: true}, 'members/boss': {uid: 'boss', status: 'approved'},
+    'members/c2': {uid: 'c2', createdAt: 2}, 'members/c1': {uid: 'c1', createdAt: 1}};
+  const cache = {'members/stale': {uid: 'stale', createdAt: 0}};
+  const store = await firebaseStore(CONFIG, fakeSdk({online: true, user: admin, server, cache}));
+  await firstMember(store);
+  assert.deepEqual((await store.listMembers()).map(m => m.uid), ['c1', 'c2']);
+});
+
+test('讀自己的會員資料被規則擋：顯示 denied，不是連不上網路', async t => {
+  t.mock.method(console, 'warn', () => {});
+  const store = await firebaseStore(CONFIG, fakeSdk({online: true, user: {uid: 'u1', email: 'a@x.tw'},
+    memberError: Object.assign(new Error('Missing or insufficient permissions.'), {code: 'permission-denied'})}));
+  assert.equal((await firstMember(store)).status, 'denied');
+});
+
+test('登出時暫存清不掉：跳提示', async t => {
+  t.mock.method(console, 'warn', () => {});
+  const user = {uid: 'u1', email: 'a@x.tw'};
+  const store = await firebaseStore(CONFIG, fakeSdk({online: true, user, clearFails: true,
+    server: {'members/u1': {uid: 'u1', status: 'approved'}}}));
+  await firstMember(store);
+  await store.getMonth('u1', '2026-12'); // 讓資料庫開起來
+  const notes = [];
+  store.onWriteError(text => notes.push(text));
+  await store.logout();
+  assert.deepEqual(notes, [LEFT_ON_DEVICE]);
+});
+
+test('?demo=1 只在本機網址有效，會記住，?demo=0 取消', () => {
+  const m = new Map(), storage = {getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, v), removeItem: k => m.delete(k)};
+  const at = (hostname, search = '') => ({hostname, search});
+  assert.equal(wantsDemo(at('localhost'), storage), false);
+  assert.equal(wantsDemo(at('localhost', '?demo=1'), storage), true);
+  assert.equal(wantsDemo(at('127.0.0.1'), storage), true);
+  assert.equal(wantsDemo(at('jonesgoober8433-lab.github.io', '?demo=1'), storage), false);
+  assert.equal(wantsDemo(at('localhost', '?demo=0'), storage), false);
+  assert.equal(wantsDemo(at('localhost'), storage), false);
+  assert.equal(wantsDemo(undefined, storage), false);
+});

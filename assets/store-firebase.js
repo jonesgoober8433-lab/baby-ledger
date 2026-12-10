@@ -21,6 +21,9 @@ import {taipeiDate} from './city.js';
 export const SDK_URL = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const STATUSES = ['pending', 'approved', 'disabled'];
 const SLOW_MS = 3000;
+export const LEFT_ON_DEVICE = '這台裝置的記帳暫存沒清掉（可能還開著別的分頁）。共用裝置請關掉所有分頁再登出一次';
+export const UNSENT_KEPT = '還有資料沒送出，先留在這台裝置；連上網路後再登入一次就會送出';
+export const SERVER_ONLY = '要連上網路才能讀名單／備份';
 const DAY = /^20\d\d-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
 export const ENTRY_ID = /^[A-Za-z0-9_-]{1,64}$/;
 const ENTRY_KEYS = ['id', 'kind', 'date', 'amount', 'category', 'type', 'note', 'method', 'createdAt'];
@@ -190,10 +193,11 @@ export function financeChanges(base, partial) {
 
 // ---------- 正式模式 ----------
 
-export async function firebaseStore(config) {
+/** sdk：測試用，可以塞假的 {app, auth, firestore} 模組；平常從 CDN 載入 */
+export async function firebaseStore(config, sdk = null) {
   let appM, authM, fsM;
   try {
-    [appM, authM, fsM] = await Promise.all([
+    [appM, authM, fsM] = sdk ? [sdk.app, sdk.auth, sdk.firestore] : await Promise.all([
       import(`${SDK_URL}firebase-app.js`),
       import(`${SDK_URL}firebase-auth.js`),
       import(`${SDK_URL}firebase-firestore.js`),
@@ -238,7 +242,14 @@ export async function firebaseStore(config) {
     throw toChinese(last.error);
   }
   const readDoc = r => fresh(() => fsM.getDoc(r), () => fsM.getDocFromCache(r));
-  const readDocs = q => fresh(() => fsM.getDocs(q), () => fsM.getDocsFromCache(q));
+
+  // 管理員（名單、看客戶、備份）只讀伺服器：用暫存可能缺人缺月，備份卻被當成完整
+  async function serverOnly(task) {
+    try { return await task(); }
+    catch (error) { throw isOffline(error) ? new Error(SERVER_ONLY) : toChinese(error); }
+  }
+  const adminDoc = r => serverOnly(() => fsM.getDocFromServer(r));
+  const adminDocs = q => serverOnly(() => fsM.getDocsFromServer(q));
   // 自己的記帳、健檢、城市：離線又沒看過（例如離線時進到新的月份）就當成還沒有資料，
   // 記帳才不會因為「讀不到這個月」而存不進去。健檢的合併只寫有改的項目，不會因此蓋掉雲端的內容。
   const NOTHING = {exists: () => false, data: () => undefined};
@@ -247,11 +258,10 @@ export async function firebaseStore(config) {
   // ----- 寫：存進本機就回報成功；伺服器之後拒絕的話通知畫面 -----
 
   const writeErrorListeners = new Set();
+  const tell = text => writeErrorListeners.forEach(fn => { try { fn(text); } catch (e) { console.error(e); } });
   function reportWriteError(error) {
     console.error(error);
-    const reason = toChinese(error).message;
-    const text = `有資料沒存進雲端（${reason}），請重新整理再看看`;
-    writeErrorListeners.forEach(fn => { try { fn(text); } catch (e) { console.error(e); } });
+    tell(`有資料沒存進雲端（${toChinese(error).message}），請重新整理再看看`);
   }
   async function commitLocal(task, barrier) {
     let acked;
@@ -323,7 +333,8 @@ export async function firebaseStore(config) {
       }
     }, error => {
       console.warn(error);
-      if (gen === authGen) setCurrent(placeholder(user, isAdmin, 'offline'));
+      // 被規則擋（例如規則還沒發布）不是網路問題，畫面要說清楚
+      if (gen === authGen) setCurrent(placeholder(user, isAdmin, error?.code === 'permission-denied' ? 'denied' : 'offline'));
     });
   }
 
@@ -372,7 +383,10 @@ export async function firebaseStore(config) {
     try {
       await fsM.terminate(old);
       await fsM.clearIndexedDbPersistence(old);
-    } catch (error) { console.warn('本機暫存沒有清掉（可能另一個分頁還開著）', error); }
+    } catch (error) {
+      console.warn(error);
+      tell(LEFT_ON_DEVICE);
+    }
   }
 
   const newMember = (user, name, now) => ({uid: user.uid, name, email: user.email ?? '', status: 'pending',
@@ -395,7 +409,7 @@ export async function firebaseStore(config) {
       return () => listeners.delete(listener);
     },
 
-    /** fn(中文訊息)：存進本機後，伺服器才拒絕的寫入 */
+    /** fn(中文訊息)：存進本機後伺服器才拒絕的寫入，以及登出時暫存沒清掉的提醒 */
     onWriteError(fn) {
       writeErrorListeners.add(fn);
       return () => writeErrorListeners.delete(fn);
@@ -445,7 +459,8 @@ export async function firebaseStore(config) {
     async logout() {
       const synced = await waitSynced();
       try { await authM.signOut(auth); } catch (error) { throw toChinese(error); }
-      if (synced) await clearCache(); // 還有沒送出的資料就留著，下次這個人登入會自己送
+      if (synced) await clearCache();
+      else if (db) tell(UNSENT_KEPT); // 還有沒送出的資料就留著，下次這個人登入會自己送
     },
 
     async resetPassword(email) {
@@ -459,7 +474,7 @@ export async function firebaseStore(config) {
 
     async getMonth(uid, ym) {
       requireRead(uid);
-      const snap = await (current.isAdmin ? readDoc : readOwn)(monthRef(uid, ym));
+      const snap = await (uid === current.uid ? readOwn : adminDoc)(monthRef(uid, ym));
       return sortEntries(Object.values(snap.exists() ? snap.data().entries ?? {} : {}));
     },
 
@@ -498,7 +513,7 @@ export async function firebaseStore(config) {
 
     async getFinance(uid) {
       requireRead(uid);
-      const snap = await (current.isAdmin ? readDoc : readOwn)(financeRef(uid));
+      const snap = await (uid === current.uid ? readOwn : adminDoc)(financeRef(uid));
       const data = snap.exists() ? snap.data() : {};
       if (uid === current?.uid) financeBase = {uid, data: structuredClone(data)};
       return readFinance(data);
@@ -524,7 +539,7 @@ export async function firebaseStore(config) {
 
     async getMaterialDays(uid) {
       requireRead(uid);
-      const snap = await (current.isAdmin ? readDoc : readOwn)(cityRef(uid));
+      const snap = await (uid === current.uid ? readOwn : adminDoc)(cityRef(uid));
       const days = snap.exists() ? snap.data().days : [];
       return Array.isArray(days) ? days : [];
     },
@@ -548,7 +563,7 @@ export async function firebaseStore(config) {
 
     async listMembers() {
       requireAdmin();
-      const [members, roles] = await Promise.all([readDocs(col('members')), readDocs(col('roles'))]);
+      const [members, roles] = await Promise.all([adminDocs(col('members')), adminDocs(col('roles'))]);
       const admins = new Set(roles.docs.filter(d => d.data().admin === true).map(d => d.id));
       return members.docs.filter(d => !admins.has(d.id))
         .map(d => ({...d.data(), uid: d.id}))
@@ -567,21 +582,21 @@ export async function firebaseStore(config) {
         change.number = number;
       }
       const r = ref('members', uid);
-      if (!(await readDoc(r)).exists()) throw new Error('找不到這位會員');
+      if (!(await adminDoc(r)).exists()) throw new Error('找不到這位會員');
       if (!Object.keys(change).length) return;
       await commitLocal(() => fsM.updateDoc(r, change), r);
     },
 
     async getUsage(uid) {
       requireAdmin();
-      const snap = await readDoc(ref('usage', uid));
+      const snap = await adminDoc(ref('usage', uid));
       const u = snap.exists() ? snap.data() : {};
       return {days: Array.isArray(u.days) ? u.days : [], opens: u.opens ?? 0, entries: u.entries ?? 0, lastAt: u.lastAt ?? 0};
     },
 
     async listMonths(uid) {
       requireAdmin();
-      const snaps = await readDocs(col('users', uid, 'months'));
+      const snaps = await adminDocs(col('users', uid, 'months'));
       return Object.fromEntries(snaps.docs
         .map(d => [d.id, sortEntries(Object.values(d.data().entries ?? {}))])
         .filter(([, entries]) => entries.length));
@@ -590,7 +605,7 @@ export async function firebaseStore(config) {
     // 登入帳號（Authentication）網站刪不到，要到 Firebase 主控台刪。這個動作要等伺服器確認才算完成。
     async deleteClientData(uid) {
       requireAdmin();
-      const role = await readDoc(ref('roles', uid));
+      const role = await adminDoc(ref('roles', uid));
       if (role.exists() && role.data().admin === true) throw new Error('不能刪除管理員');
       let months;
       try { months = await fsM.getDocsFromServer(col('users', uid, 'months')); }
@@ -609,7 +624,7 @@ export async function firebaseStore(config) {
 
     async getBackupAt() {
       requireAdmin();
-      const snap = await readDoc(ref('meta', 'backup'));
+      const snap = await adminDoc(ref('meta', 'backup'));
       return snap.exists() ? snap.data().at ?? null : null;
     },
 

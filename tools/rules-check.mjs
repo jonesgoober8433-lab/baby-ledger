@@ -283,6 +283,23 @@ try {
   await allow('停用後 A 讀自己的舊帳', get(`users/${A.uid}/months/2026-11`, A.token));
   await allow('停用後 A 還能記開啟次數', commit(A.token, usage(A.uid, today)));
 
+  section('沒寫在規則裡的路徑一律拒絕、看不到別人');
+  await deny('A 寫 users/A/data/other', commit(A.token, replace(`users/${A.uid}/data/other`, {x: 1})));
+  await deny('A 讀 users/A/data/other', get(`users/${A.uid}/data/other`, A.token));
+  await deny('A 寫 users/A 本身', commit(A.token, replace(`users/${A.uid}`, {x: 1})));
+  await deny('A 讀 users/A 本身', get(`users/${A.uid}`, A.token));
+  await deny('A 寫 foo/x', commit(A.token, replace('foo/x', {x: 1})));
+  await deny('A 讀 foo/x', get('foo/x', A.token));
+  await deny('未登入讀 foo/x', get('foo/x'));
+  await deny('管理員寫 foo/x', commit(admin.token, replace('foo/x', {x: 1})));
+  await deny('管理員寫 users/A/data/other', commit(admin.token, replace(`users/${A.uid}/data/other`, {x: 1})));
+  await deny('A 讀 B 的使用次數', get(`usage/${B.uid}`, A.token));
+  await deny('A 讀 B 的管理員身分', get(`roles/${B.uid}`, A.token));
+  await deny('A 列出管理員名單', list('roles', A.token));
+  await deny('A 讀 B 的建材', get(`users/${B.uid}/data/city`, A.token));
+  await deny('A 讀 B 的健檢', get(`users/${B.uid}/data/finance`, A.token));
+  await deny('B 讀 A 的使用次數', get(`usage/${A.uid}`, B.token));
+
   section('管理員其他');
   await allow('管理員列出會員名單', list('members', admin.token));
   await allow('管理員列出管理員名單', list('roles', admin.token));

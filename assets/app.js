@@ -58,7 +58,9 @@ function show() {
     store.touchUsage(uid, {open: true}).catch(error => console.warn(error));
   }
   if (member.status === 'missing') return renderMissing(root, {store, config, logout});
-  if (member.status === 'offline') return renderOffline(root, {logout});
+  if (member.status === 'offline' || member.status === 'denied') {
+    return renderOffline(root, {logout, denied: member.status === 'denied'});
+  }
   if (member.status === 'disabled') return renderDisabled(root, {config, logout});
   if (member.status !== 'approved') return renderWaiting(root, {config, member, logout});
   showShell();
