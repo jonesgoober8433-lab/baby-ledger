@@ -130,7 +130,8 @@ input[type="date"] { -webkit-appearance: none; appearance: none; display: block;
 /* 我的城市：天空浮島（地圖提案 C） */
 .sky { position: relative; margin: 0 -16px; background: linear-gradient(var(--sky-top), var(--sky-mid) 55%, var(--sky-bot)); overflow: hidden; }
 @media (min-width: 472px) { .sky { border-radius: 22px; } }
-.title-row { display: flex; justify-content: center; align-items: center; gap: 10px; } /* 音樂鈕緊貼在標題右邊 */
+.title-row { position: relative; display: flex; justify-content: center; align-items: center; min-height: 48px; } /* 標題置中，音樂鈕靠最右 */
+.title-row .music { position: absolute; right: 0; }
 .music { position: relative; flex: none; width: 44px; height: 44px; padding: 0; border: 3px solid var(--ink); border-radius: 50%; background: var(--card); color: var(--ink); font: 700 20px/1 system-ui; cursor: pointer; box-shadow: 0 3px 0 rgb(0 0 0 / .2); }
 .music[aria-pressed="true"] { background: var(--main); color: var(--on-main); }
 .music[aria-pressed="false"]::after { content: ""; position: absolute; left: 6px; top: 18px; width: 26px; height: 3px; border-radius: 2px; background: currentColor; transform: rotate(-45deg); }
