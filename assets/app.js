@@ -1,8 +1,6 @@
 // 外殼：決定現在該顯示哪個畫面，登入後是三個分頁＋右上角財務健檢、設定。
 //
 // 每個分頁是一個 render(el, {store, member, config})，把內容畫進 el。
-// 之後的任務各自做成模組（health.js），
-// 在下面的 VIEWS 把佔位換掉即可。
 import config from '../config.js';
 import {createStore} from './store.js';
 import {h, phrases, userLabel, local, themeButton} from './dom.js';
@@ -11,15 +9,13 @@ import {renderIntro, renderRegister, renderLogin, renderWaiting, renderDisabled,
 import {renderRecord} from './record.js';
 import {renderMonth} from './month.js';
 import {renderCity} from './city-view.js';
-
-const placeholder = title => el => el.replaceChildren(
-  h('h1', null, title), h('p', {class: 'lead'}, '這一頁還在蓋'));
+import {renderHealth} from './health.js';
 
 const VIEWS = {
   record: renderRecord,
   month: renderMonth,
   city: showCity,
-  health: placeholder('財務健檢'),
+  health: (el, {store, member}) => renderHealth(el, store, member.uid),
   settings: renderSettings,
 };
 const TABS = [['record', '✏️', '記一筆'], ['month', '📒', '本月'], ['city', '🏡', '我的城市']];

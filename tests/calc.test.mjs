@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {parseAmount, emptyFinance, monthSummary, yearSummary, indicators, netWorth, goalStats,
-  EXPENSE_CATEGORIES, INCOME_CATEGORIES, TYPES, SAVING_CATEGORY} from '../assets/calc.js';
+  EXPENSE_CATEGORIES, INCOME_CATEGORIES, TYPES, SAVING_CATEGORY, changeFixed} from '../assets/calc.js';
 import {money, csvCell} from '../assets/format.js';
 
 // emptyFinance() 要先展開，否則會把下面的 fixed、budgets 蓋成空的
@@ -90,4 +90,24 @@ test('CSV 不讓公式執行', () => {
   for (const s of ['+1','-1','@x','\tx','\rx']) assert.equal(csvCell(s), `"'${s}"`);
   assert.equal(csvCell('他說"好",ok'), '"他說""好"",ok"');
   assert.equal(csvCell(-5), '"-5"');
+});
+test('changeFixed：舊的結束於前一個月，新的從 ym 開始', () => {
+  const list = [fx(100,'🏠 生活','必要',{id:'a',name:'房租'}), fx(5,'📦 其他','想要',{id:'b'})];
+  const next = changeFixed(list, 'a', 120, '2026-05');
+  assert.equal(next.length, 3);
+  assert.deepEqual([next[0].amount, next[0].startMonth, next[0].endMonth], [100,'2026-01','2026-04']);
+  assert.deepEqual([next[1].amount, next[1].startMonth, next[1].endMonth, next[1].name], [120,'2026-05',null,'房租']);
+  assert.notEqual(next[1].id, 'a');
+  assert.deepEqual(next[2], list[1]);
+  assert.deepEqual([list.length, list[0].endMonth], [2, null]); // 不改原陣列
+});
+test('changeFixed 跨年、原有結束月、起始月、已結束', () => {
+  const one = extra => [fx(100,'🏠 生活','必要',{id:'a',...extra})];
+  assert.equal(changeFixed(one({}), 'a', 120, '2027-01')[0].endMonth, '2026-12');
+  assert.equal(changeFixed(one({endMonth:'2026-09'}), 'a', 120, '2026-05')[1].endMonth, '2026-09');
+  for (const ym of ['2026-01','2025-11']) {
+    const same = changeFixed(one({}), 'a', 120, ym);
+    assert.deepEqual([same.length, same[0].amount, same[0].startMonth, same[0].id], [1,120,'2026-01','a']);
+  }
+  assert.deepEqual(changeFixed(one({endMonth:'2026-03'}), 'a', 120, '2026-05'), one({endMonth:'2026-03'}));
 });
