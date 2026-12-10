@@ -1,9 +1,9 @@
 // 本月：切月份、四個總數、8 類花費與預算剩餘、明細（點一筆可改可刪）。
 import {monthSummary, EXPENSE_CATEGORIES} from './calc.js';
 import {taipeiDate} from './city.js';
-import {h, phrases, needsOnline, setOff} from './dom.js';
+import {h, phrases} from './dom.js';
 import {money} from './format.js';
-import {entryForm, splitCategory, toast} from './record.js';
+import {dayList, editView} from './record.js';
 
 export function shiftMonth(ym, delta) {
   const [year, month] = ym.split('-').map(Number);
@@ -49,18 +49,6 @@ export function renderMonth(el, {store, member}) {
           !budget ? '未設預算' : left < 0 ? `超支 ${money(-left)}` : `預算剩 ${money(left)}`));
     };
 
-    const row = entry => {
-      const [icon, name] = splitCategory(entry.category);
-      return h('li', null, h('button', {type: 'button', class: 'entry', onclick: () => edit(entry)},
-        h('span', {class: 'cat-icon', 'aria-hidden': 'true'}, icon),
-        h('span', {class: 'entry-text'},
-          h('span', null, name),
-          h('small', null, `${Number(entry.date.slice(5, 7))}/${Number(entry.date.slice(8))}`,
-            entry.note && `・${entry.note}`)),
-        h('span', {class: entry.kind === 'income' ? 'num in' : 'num'},
-          `${entry.kind === 'income' ? '+' : ''}${money(entry.amount)}`)));
-    };
-
     return [
       h('div', {class: 'totals'},
         total('收入', s.incomeTotal), total('支出', s.expenseTotal),
@@ -74,41 +62,17 @@ export function renderMonth(el, {store, member}) {
         h('h2', null, '明細'),
         entries.length
           ? [h('p', {class: 'note'}, ...phrases('點一筆可以', '修改或刪除')),
-            h('ul', {class: 'entries'}, [...entries].reverse().map(row))]
+            ...dayList(entries, edit)]
           : h('p', {class: 'note'}, '這個月還沒有紀錄')),
     ];
   }
 
   function edit(entry) {
     latest++;
-    const form = entryForm({store, uid, entry, onSaved: ({entry: saved}) => {
+    editView(el, {store, uid, entry, done: list, backLabel: '不改了，回明細', onMoved: saved => {
       const to = saved.date.slice(0, 7);
-      toast(to === ym ? '改好了' : `改好了，移到 ${monthName(to)}`);
-      if (form.isConnected) list();
+      return to === ym ? '改好了' : `改好了，移到 ${monthName(to)}`;
     }});
-
-    // 刪除要按兩次
-    let armed = false;
-    const remove = needsOnline(h('button', {type: 'button', class: 'btn danger', onclick: async () => {
-      if (!armed) {
-        armed = true;
-        remove.textContent = '再按一次，確定刪除';
-        return;
-      }
-      setOff(remove, true);
-      try {
-        await store.deleteEntry(uid, entry.date, entry.id);
-        toast('刪掉了');
-        if (form.isConnected) list();
-      } catch (error) {
-        toast(error.message);
-        setOff(remove, false);
-      }
-    }}, '刪除這筆'));
-
-    el.replaceChildren(h('h1', null, '修改紀錄'), form, remove,
-      h('button', {type: 'button', class: 'link', onclick: list}, '不改了，回明細'));
-    window.scrollTo(0, 0);
   }
 
   list();

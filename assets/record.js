@@ -3,6 +3,7 @@ import {parseAmount, EXPENSE_CATEGORIES, INCOME_CATEGORIES, SAVING_CATEGORY, TYP
 import {taipeiDate, award, cityState} from './city.js';
 import {celebrate, celebrationKind} from './city-view.js';
 import {h, phrases, needsOnline, setOff, offlineNote} from './dom.js';
+import {money} from './format.js';
 
 const WANT_BY_DEFAULT = ['🛍️ 消費', '📦 其他'];
 const METHODS = ['現金', '信用卡', '轉帳', '行動支付', '其他'];
@@ -201,6 +202,76 @@ export function entryForm({store, uid, entry, onSaved}) {
     submit, line, hint);
 }
 
+// ---------- 按天的清單（本月、記一筆共用） ----------
+
+/** 同一天的放一起：新的日期在上面，同一天後記的在上面 */
+export function groupByDay(entries) {
+  const days = new Map();
+  for (const entry of [...entries].reverse()) {
+    if (!days.has(entry.date)) days.set(entry.date, {date: entry.date, income: 0, expense: 0, saving: 0, entries: []});
+    const day = days.get(entry.date);
+    const key = entry.kind === 'income' ? 'income' : entry.category === SAVING_CATEGORY ? 'saving' : 'expense';
+    day[key] += entry.amount;
+    day.entries.push(entry);
+  }
+  return [...days.values()].sort((a, b) => b.date.localeCompare(a.date));
+}
+
+const dayName = date => `${Number(date.slice(5, 7))}/${Number(date.slice(8))}（${'日一二三四五六'[new Date(date).getUTCDay()]}）`;
+
+/** 一天一段：日期＋小計，下面是那天的每一筆（點了呼叫 onEdit） */
+export function dayList(entries, onEdit) {
+  const row = entry => {
+    const [icon, name] = splitCategory(entry.category);
+    return h('li', null, h('button', {type: 'button', class: 'entry', onclick: () => onEdit(entry)},
+      h('span', {class: 'cat-icon', 'aria-hidden': 'true'}, icon),
+      h('span', {class: 'entry-text'},
+        h('span', null, name),
+        entry.note && h('small', null, entry.note)),
+      h('span', {class: entry.kind === 'income' ? 'num in' : 'num'},
+        `${entry.kind === 'income' ? '+' : ''}${money(entry.amount)}`)));
+  };
+  return groupByDay(entries).map(day => h('div', {class: 'day'},
+    h('h3', {class: 'day-head'},
+      h('span', null, dayName(day.date)),
+      h('small', null, [
+        day.expense && `支出 ${money(day.expense)}`,
+        day.income && `收入 ${money(day.income)}`,
+        day.saving && `儲蓄 ${money(day.saving)}`].filter(Boolean).join('・'))),
+    h('ul', {class: 'entries'}, day.entries.map(row))));
+}
+
+/** 修改一筆的整頁：改、刪、返回。done() 回到原本的清單 */
+export function editView(el, {store, uid, entry, done, backLabel, onMoved = () => '改好了'}) {
+  const form = entryForm({store, uid, entry, onSaved: ({entry: saved}) => {
+    toast(onMoved(saved));
+    if (form.isConnected) done();
+  }});
+
+  // 刪除要按兩次
+  let armed = false;
+  const remove = needsOnline(h('button', {type: 'button', class: 'btn danger', onclick: async () => {
+    if (!armed) {
+      armed = true;
+      remove.textContent = '再按一次，確定刪除';
+      return;
+    }
+    setOff(remove, true);
+    try {
+      await store.deleteEntry(uid, entry.date, entry.id);
+      toast('刪掉了');
+      if (form.isConnected) done();
+    } catch (error) {
+      toast(error.message);
+      setOff(remove, false);
+    }
+  }}, '刪除這筆'));
+
+  el.replaceChildren(h('h1', null, '修改紀錄'), form, remove,
+    h('button', {type: 'button', class: 'link', onclick: done}, backLabel));
+  window.scrollTo(0, 0);
+}
+
 export function renderRecord(el, {store, member}) {
   const {uid} = member;
   const zero = needsOnline(h('button', {type: 'button', class: 'btn ghost', onclick: async () => {
@@ -216,6 +287,7 @@ export function renderRecord(el, {store, member}) {
   const blank = kind => {
     const form = entryForm({store, uid, onSaved: ({entry, awarded}) => {
       reward(store, uid, awarded, '記好了');
+      showToday();
       if (!form.isConnected) return;
       const next = blank(entry.kind);
       form.replaceWith(next);
@@ -224,5 +296,23 @@ export function renderRecord(el, {store, member}) {
     return form;
   };
 
-  el.replaceChildren(h('h1', null, '記一筆'), blank(), zero);
+  // 今天記的：打錯可以馬上點來改
+  const today = h('div');
+  let latest = 0;
+  async function showToday() {
+    const ticket = ++latest;
+    const date = taipeiDate(Date.now());
+    try {
+      const entries = (await store.getMonth(uid, date.slice(0, 7))).filter(x => x.date === date);
+      if (ticket !== latest) return;
+      today.replaceChildren(...entries.length ? [h('section', {class: 'card'},
+        h('h2', null, '今天記的'),
+        h('p', {class: 'note'}, ...phrases('點一筆可以', '修改或刪除')),
+        dayList(entries, entry => editView(el, {store, uid, entry, backLabel: '不改了，回記一筆',
+          done: () => renderRecord(el, {store, member})})))] : []);
+    } catch (error) { console.warn(error); }
+  }
+
+  el.replaceChildren(h('h1', null, '記一筆'), blank(), zero, today);
+  showToday();
 }
