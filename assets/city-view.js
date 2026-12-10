@@ -1,4 +1,4 @@
-// 我的城市：天空浮島地圖（施工中的大島＋完工／霧裡的小島）、今天的工地、城市裝飾，以及拿到建材時的蓋章畫面。
+// 我的城市：天空浮島地圖（施工中的大島＋完工／霧裡的小島）、今天的工地，以及拿到建材時的蓋章畫面。
 import {cityState, islands, overview, housesBefore, villageLook, villageTitle, villageSizeOf, houseName, sceneCount, PARTS} from './city.js';
 import {h, phrases} from './dom.js';
 import {houseSvg, partSvg, decorSvg, workerSvg, stampSvg, siteSvg, skyMap, SPOT, islandSvg, ringSvg, villageMap, DECORS} from './art.js';
@@ -132,21 +132,6 @@ function building(state) {
     h('p', {class: 'note'}, ...phrases('每天記一筆，', '寶寶就蓋 1 個章')));
 }
 
-function decors({village, housesDone}, totalHouses) {
-  // 之前蓋滿的村子都是全套，加上目前這村拿到的
-  const now = sceneCount(village, housesDone), owned = i => village - 1 + (i < now ? 1 : 0);
-  const total = DECORS.reduce((sum, _, i) => sum + owned(i), 0);
-  const kinds = DECORS.map(({name}, i) => h('li', {class: owned(i) ? 'special' : 'special locked'},
-    art(decorSvg(i), 'plot-art'),
-    h('span', null, owned(i) ? name : '？？？'),
-    h('small', null, owned(i) ? `${owned(i)} 處` : '未解鎖')));
-  const left = 4 - totalHouses % 4;
-  return h('section', {class: 'card'},
-    h('h2', null, '城市裝飾'),
-    h('p', {class: 'note'}, ...phrases(total ? `已有 ${total} 樣，` : '', `再蓋 ${left} 間屋子`, '就多 1 樣風景')),
-    h('ul', {class: 'specials'}, kinds));
-}
-
 /** 地圖上只畫前三村的小島；第 4 座以後完工的浮島列在這裡 */
 function moreVillages(current) {
   if (current <= 5) return current === 5 ? list([4]) : null;
@@ -175,12 +160,10 @@ export function takeFresh(owner, count) {
 /** count＝目前累積的建材數；fresh＝剛拿到的風景序號（有的話捲過去播動畫） */
 export function renderCity(el, count, {fresh = null} = {}) {
   const state = cityState(count);
-  const total = housesBefore(state.village) + state.housesDone;
   el.replaceChildren(...[
     h('h1', null, '我的城市'),
     skyMapSection(count, fresh),
     building(state),
-    decors(state, total),
     moreVillages(state.village),
   ].filter(Boolean));
   if (fresh !== null) setTimeout(() => el.querySelector('.focus-spot')?.scrollIntoView({block: 'center', behavior: 'smooth'}), 60);

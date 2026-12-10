@@ -162,10 +162,8 @@ input[type="date"] { -webkit-appearance: none; appearance: none; display: block;
 .step-icon { width: 28px; }
 .step-stamp { position: absolute; top: -6px; right: -3px; width: 17px; transform: rotate(-14deg); background: var(--card); border-radius: 50%; }
 .next-line { margin: 0; text-align: center; font-weight: 700; }
-.specials, .past { list-style: none; margin: 4px 0 0; padding: 0; }
+.past { list-style: none; margin: 4px 0 0; padding: 0; }
 .plot-art { width: 100%; aspect-ratio: 120 / 116; }
-.specials { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
-.special { display: flex; flex-direction: column; align-items: center; min-width: 0; text-align: center; font-size: 13px; line-height: 1.5; white-space: nowrap; }
 .decor { display: block; }
 .pop { transform-box: fill-box; transform-origin: 50% 100%; animation: grow .7s cubic-bezier(.3, 1.6, .5, 1) 1s backwards; }
 .pour { animation: pour 2.2s ease-out .4s backwards; }
@@ -185,8 +183,6 @@ input[type="date"] { -webkit-appearance: none; appearance: none; display: block;
 @keyframes plant { 0% { opacity: 0; transform: translateY(-16px); } 8%, 78% { opacity: 1; transform: none; } 100% { opacity: 0; } }
 @keyframes flow { to { stroke-dashoffset: -44; } }
 @media (prefers-reduced-motion: reduce) { .pop, .pour, .sky-map .flow { animation: none; } .planters { display: none; } }
-.special small { color: var(--muted); font-size: 12px; }
-.special.locked .plot-art { filter: grayscale(1) brightness(.8); opacity: .25; }
 .past li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; column-gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); }
 .past small { color: var(--muted); font-size: 13px; white-space: nowrap; }
 
