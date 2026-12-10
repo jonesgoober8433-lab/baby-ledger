@@ -5,7 +5,7 @@ import {emptyFinance, yearSummary, indicators, netWorth, goalStats, changeFixed,
   EXPENSE_CATEGORIES, INCOME_CATEGORIES, SAVING_CATEGORY, TYPES} from './calc.js';
 import {taipeiDate} from './city.js';
 import {createCharts} from './charts.js';
-import {h, phrases} from './dom.js';
+import {h, phrases, needsOnline, setOff, offlineNote} from './dom.js';
 import {money} from './format.js';
 import {toast} from './record.js';
 
@@ -143,6 +143,7 @@ export async function renderHealth(el, store, uid, {readOnly = false} = {}) {
   let finance, entries;
 
   el.replaceChildren(h('h1', null, '財務健檢'), h('p', {class: 'note'}, '讀取中…'));
+  const retry = () => h('button', {type: 'button', class: 'btn ghost', onclick: () => renderHealth(el, store, uid, {readOnly})}, '再試一次');
   const loadMonths = async y => {
     const keys = Array.from({length: 12}, (_, i) => `${y}-${String(i + 1).padStart(2, '0')}`);
     const lists = await Promise.all(keys.map(ym => store.getMonth(uid, ym)));
@@ -151,11 +152,19 @@ export async function renderHealth(el, store, uid, {readOnly = false} = {}) {
   try {
     await saver?.flush();
     const [saved, loaded] = await Promise.all([store.getFinance(uid), loadMonths(year)]);
-    finance = {...emptyFinance(), ...saved, ...saver?.pending()};
+    // 新裝置離線、也沒有暫存：不知道雲端填了什麼，不畫輸入框（改了會蓋掉雲端的資料）
+    if (saved.offline) {
+      el.replaceChildren(h('h1', null, '財務健檢'),
+        h('p', {class: 'msg bad', role: 'alert'}, ...phrases('第一次在這台裝置', '打開健檢，', '要先連上網路')),
+        h('p', {class: 'note'}, ...phrases('連上後按「再試一次」，', '讀到你的資料才能修改')),
+        retry());
+      return;
+    }
+    const {offline: _ignored, ...known} = saved;
+    finance = {...emptyFinance(), ...known, ...saver?.pending()};
     entries = loaded;
   } catch (error) {
-    el.replaceChildren(h('h1', null, '財務健檢'), h('p', {class: 'msg bad'}, error.message),
-      h('button', {type: 'button', class: 'btn ghost', onclick: () => renderHealth(el, store, uid, {readOnly})}, '再試一次'));
+    el.replaceChildren(h('h1', null, '財務健檢'), h('p', {class: 'msg bad'}, error.message), retry());
     return;
   }
 
@@ -177,10 +186,22 @@ export async function renderHealth(el, store, uid, {readOnly = false} = {}) {
 
   // ----- 輸入框 -----
 
+  // 能改的欄位和按鈕：後台一律停用；客戶沒網路時停用（打好的字留著，網路回來就能改）
+  const editable = control => {
+    if (readOnly) control.disabled = true;
+    else needsOnline(control);
+    return control;
+  };
+  /** 因為別的原因不能改（例如儲蓄類型固定、台幣匯率） */
+  const lock = (control, off) => {
+    if (readOnly) control.disabled = true;
+    else setOff(control, off);
+  };
+
   function field(label, control, extra) {
     const id = `health-${++serial}`;
     control.id = id;
-    control.disabled = readOnly;
+    editable(control);
     return h('div', {class: 'field'}, h('label', {for: id}, label), control, extra);
   }
 
@@ -262,7 +283,7 @@ export async function renderHealth(el, store, uid, {readOnly = false} = {}) {
 
     const typeBox = select('類型', f.type, TYPES.map(t => [t, t]), v => set('type', v));
     const typeInput = typeBox.querySelector('select');
-    const lockType = () => { typeInput.disabled = readOnly || f.category === SAVING_CATEGORY; };
+    const lockType = () => lock(typeInput, f.category === SAVING_CATEGORY);
     lockType();
     const category = select('歸屬類別', f.category, [...EXPENSE_CATEGORIES, SAVING_CATEGORY].map(c => [c, c]), v => {
       if (v === SAVING_CATEGORY) f.type = '儲蓄';
@@ -279,9 +300,9 @@ export async function renderHealth(el, store, uid, {readOnly = false} = {}) {
       ? figure('每期金額', f.amount, n => set('amount', n))
       : changer(f);
     const cycle = select('週期', f.cycleMonths, cycleOptions(f), v => set('cycleMonths', Number(v)));
-    if (!direct) cycle.querySelector('select').disabled = true;
+    if (!direct) lock(cycle.querySelector('select'), true);
     let armed = false;
-    const remove = !readOnly && h('button', {type: 'button', class: 'btn danger', onclick: () => {
+    const remove = !readOnly && editable(h('button', {type: 'button', class: 'btn danger', onclick: () => {
       if (!armed) {
         armed = true;
         remove.textContent = '再按一次，確定刪除';
@@ -291,7 +312,7 @@ export async function renderHealth(el, store, uid, {readOnly = false} = {}) {
       commit('fixed');
       saver.flush();
       renderFixed();
-    }}, '刪除這項');
+    }}, '刪除這項'));
 
     return h('details', {class: 'item', open},
       h('summary', null, title, info),
@@ -332,7 +353,7 @@ export async function renderHealth(el, store, uid, {readOnly = false} = {}) {
       grid(field('新的金額', nextBox),
         select('新的週期', cycle, cycleOptions(f), v => { cycle = Number(v); }),
         field('從哪個月起', fromBox)),
-      h('button', {type: 'button', class: 'btn', onclick: () => {
+      editable(h('button', {type: 'button', class: 'btn', onclick: () => {
         if (next === null) return void (line.textContent = '請填新的金額');
         if (!isMonth(from)) return void (line.textContent = '月份格式像 2026-01');
         if (f.endMonth && f.endMonth < from) return void (line.textContent = '這項在那個月之前就結束了');
@@ -341,12 +362,12 @@ export async function renderHealth(el, store, uid, {readOnly = false} = {}) {
         saver.flush();
         renderFixed();
         toast('改好了，之前的月份不變');
-      }}, '確定修改'),
+      }}, '確定修改')),
       line);
     return h('div', {class: 'stack'},
       field('每期金額', now),
       !(f.endMonth && f.endMonth < thisMonth) && [ // 已結束的不用再改
-        h('button', {type: 'button', class: 'btn ghost', onclick: () => { panel.hidden = !panel.hidden; }}, '改金額或週期'),
+        editable(h('button', {type: 'button', class: 'btn ghost', onclick: () => { panel.hidden = !panel.hidden; }}, '改金額或週期')),
         panel]);
   }
 
@@ -363,7 +384,7 @@ export async function renderHealth(el, store, uid, {readOnly = false} = {}) {
     toast('固定支出會自動算入，不用再記一次');
   }
 
-  const chip = (label, onclick) => h('button', {type: 'button', class: 'chip', onclick}, label);
+  const chip = (label, onclick) => editable(h('button', {type: 'button', class: 'chip', onclick}, label));
   renderFixed();
   const fixedSection = section('固定支出', false,
     h('p', {class: 'note'}, ...phrases('固定支出會自動算入', '有記帳的月份，', '不用再記一次')),
@@ -428,7 +449,7 @@ export async function renderHealth(el, store, uid, {readOnly = false} = {}) {
         commit('savings');
       };
       const rate = figure('匯率', cash ? cash.rate : RATES[currency], n => set('rate', n), {positive: true});
-      if (currency === '台幣') rate.querySelector('input').disabled = true;
+      if (currency === '台幣') lock(rate.querySelector('input'), true);
       return h('div', {class: 'cash'},
         grid(figure(`${currency}數額`, cash?.amount || 0, n => set('amount', n)), rate),
         currency !== '台幣' && live(h('p', {class: 'note num'}), () => `換算台幣 ${money((cash?.amount || 0) * (cash?.rate || 0))}`));
@@ -570,6 +591,7 @@ export async function renderHealth(el, store, uid, {readOnly = false} = {}) {
 
   el.replaceChildren(h('h1', null, '財務健檢'),
     h('div', {class: 'stack health'},
+      !readOnly && offlineNote(),
       charts.button, fixedSection, budgetSection, worthSection, goalSection, indicatorSection, tableSection, state,
       charts.dialog));
   refresh();

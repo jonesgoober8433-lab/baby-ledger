@@ -1,5 +1,5 @@
 // 登入前的畫面（開通說明、註冊、登入）、等候開通、停用，以及 4 位數開啟鎖。
-import {h, phrases, local, themeButton, userLabel} from './dom.js';
+import {h, phrases, local, themeButton, userLabel, syncOnline} from './dom.js';
 
 const CONSENT = ['我知道 Edward 看得到', '我在這裡填的所有內容，', '用於財務分析；', '我可以請他', '刪除我的資料。'];
 
@@ -16,6 +16,41 @@ export const hasLock = uid => readLock()?.uid === uid;
 export const clearLock = () => local.remove(LOCK_KEY);
 export const setLock = async (uid, pin) => local.set(LOCK_KEY, JSON.stringify({uid, hash: await pinHash(uid, pin)}));
 const checkLock = async (uid, pin) => readLock()?.hash === await pinHash(uid, pin);
+
+// 開著的網頁切到背景（換 App、手機螢幕關掉）超過 1 分鐘再回來，要重新輸入密碼。
+// 只切走一下不鎖，打到一半的表單才不會被打斷。
+export const RELOCK_MS = 60 * 1000;
+
+/** doc／win：測試可以換成假的；relock() 在「離開超過 ms 後回來」時呼叫 */
+export function watchAway(doc, relock, {ms = RELOCK_MS, now = () => Date.now(), win = globalThis} = {}) {
+  let leftAt = null;
+  const leave = () => { leftAt ??= now(); };
+  const back = () => {
+    if (leftAt === null || doc.hidden) return;
+    const away = now() - leftAt;
+    leftAt = null;
+    if (away > ms) relock();
+  };
+  doc.addEventListener('visibilitychange', () => (doc.hidden ? leave : back)());
+  win.addEventListener?.('pagehide', leave);
+  win.addEventListener?.('pageshow', back);
+}
+
+/** 收掉浮在最上層的東西（圖表視窗、蓋章慶祝、短訊息），鎖畫面才蓋得住 */
+export function closeOverlays() {
+  for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close();
+  for (const el of document.querySelectorAll('.party, .toast')) el.remove();
+}
+
+/** 把目前畫面先收起來；回傳的函式把它原樣放回（打到一半的內容還在） */
+export function park(root) {
+  const nodes = [...root.childNodes], y = window.scrollY;
+  return () => {
+    root.replaceChildren(...nodes);
+    syncOnline(root); // 鎖著的時候網路可能斷了或回來了
+    window.scrollTo(0, y);
+  };
+}
 
 /** 手機打出的全形數字轉半形，只留數字 */
 export const pinDigits = value => value.normalize('NFKC').replace(/\D/g, '').slice(0, 4);
@@ -47,6 +82,7 @@ export async function copyText(text) {
   area.value = text;
   document.body.append(area);
   area.select();
+  area.setSelectionRange(0, text.length); // iOS 的 select() 不一定選得到全部
   let ok = false;
   try { ok = document.execCommand('copy'); } catch {}
   area.remove();

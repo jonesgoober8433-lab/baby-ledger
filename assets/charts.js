@@ -28,10 +28,15 @@ export function expenseSlices(byCategory) {
   })};
 }
 
+/** recorded：這個月有收入、支出或儲蓄投資（只存錢的月份也算有紀錄） */
 export function monthBars({months}) {
   const max = Math.max(0, ...months.flatMap(m => [positive(m.incomeTotal), positive(m.expenseTotal)]));
-  return {empty: !max, months: months.map((m, i) => ({month: i + 1, income: num(m.incomeTotal), expense: num(m.expenseTotal),
-    incomeW: portion(m.incomeTotal, max), expenseW: portion(m.expenseTotal, max)}))};
+  const list = months.map((m, i) => {
+    const [income, expense, saving] = [m.incomeTotal, m.expenseTotal, m.saving].map(num);
+    return {month: i + 1, income, expense, saving, recorded: Boolean(income || expense || saving),
+      incomeW: portion(income, max), expenseW: portion(expense, max)};
+  });
+  return {empty: !list.some(m => m.recorded), months: list};
 }
 
 export function needWant({need, want}) {
@@ -52,7 +57,8 @@ export function gauges(raw, rows) {
     const mark = high ?? low;
     const axis = Math.max(mark * 2, Math.min(value ?? 0, mark * 4));
     // 照畫面顯示的位數判斷，才不會看到「20%」卻說沒達標
-    const seen = value === null ? null : months ? Math.round(value * 10) / 10 : Math.round(value * 100) / 100;
+    // （health.js：個月是 toFixed(1)，百分比是 Math.round(v * 100)）
+    const seen = value === null ? null : months ? Number(value.toFixed(1)) : Math.round(value * 100) / 100;
     const status = seen === null ? 'none'
       : low !== null && seen < low ? 'low'
       : high !== null && seen > high ? (low === null ? 'high' : 'above')
@@ -144,10 +150,11 @@ function monthly(summary) {
     h('span', {class: 'm-kind'}, label), track(width, tone), h('span', {class: 'm-value'}, money(value))];
   return card('每月收入與支出',
     h('p', {class: 'note'}, ...phrases('「收」是收入，', '「支」是支出')),
-    h('div', {class: 'month-bars'}, months.flatMap(m => m.income || m.expense
-      ? [h('strong', {class: 'm-name'}, `${m.month} 月`),
-        ...line('收', m.income, m.incomeW, 'in'), ...line('支', m.expense, m.expenseW, 'out')]
-      : h('span', {class: 'm-name m-none'}, `${m.month} 月・沒有紀錄`))));
+    h('div', {class: 'month-bars'}, months.flatMap(m => !m.recorded
+      ? h('span', {class: 'm-name m-none'}, `${m.month} 月・沒有紀錄`)
+      : [h('strong', {class: 'm-name'}, `${m.month} 月`),
+        ...line('收', m.income, m.incomeW, 'in'), ...line('支', m.expense, m.expenseW, 'out'),
+        m.saving > 0 && h('small', {class: 'm-save'}, `另有儲蓄投資 ${money(m.saving)}`)])));
 }
 
 function ratio(summary) {

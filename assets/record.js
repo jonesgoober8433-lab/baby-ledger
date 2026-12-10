@@ -2,7 +2,7 @@
 import {parseAmount, EXPENSE_CATEGORIES, INCOME_CATEGORIES, SAVING_CATEGORY, TYPES} from './calc.js';
 import {taipeiDate, award, cityState} from './city.js';
 import {celebrate, celebrationKind} from './city-view.js';
-import {h, phrases} from './dom.js';
+import {h, phrases, needsOnline, setOff, offlineNote} from './dom.js';
 
 const WANT_BY_DEFAULT = ['🛍️ 消費', '📦 其他'];
 const METHODS = ['現金', '信用卡', '轉帳', '行動支付', '其他'];
@@ -168,13 +168,14 @@ export function entryForm({store, uid, entry, onSaved}) {
   }
   paint();
 
-  const submit = h('button', {class: 'btn'}, entry ? '儲存修改' : '記下去');
+  // 沒網路：一打開就看到提醒、送出鈕停用（已打的字留著，網路回來就能送）
+  const submit = needsOnline(h('button', {class: 'btn'}, entry ? '儲存修改' : '記下去'));
   const line = h('p', {class: 'msg bad', role: 'alert'});
 
   return h('form', {class: 'card', novalidate: true, onsubmit: async event => {
     event.preventDefault();
     if (submit.disabled) return;
-    submit.disabled = true;
+    setOff(submit, true);
     line.textContent = '';
     try {
       // 表單放過午夜也要記在「今天」
@@ -184,9 +185,10 @@ export function entryForm({store, uid, entry, onSaved}) {
       onSaved(result);
     } catch (error) {
       line.textContent = error.message;
-      submit.disabled = false;
+      setOff(submit, false);
     }
   }},
+    offlineNote(),
     kinds.el,
     h('label', {for: 'amount'}, '金額'), amount,
     categories.el,
@@ -201,14 +203,14 @@ export function entryForm({store, uid, entry, onSaved}) {
 
 export function renderRecord(el, {store, member}) {
   const {uid} = member;
-  const zero = h('button', {type: 'button', class: 'btn ghost', onclick: async () => {
-    zero.disabled = true;
+  const zero = needsOnline(h('button', {type: 'button', class: 'btn ghost', onclick: async () => {
+    setOff(zero, true);
     try {
       const {awarded} = await zeroSpend(store, uid);
       await reward(store, uid, awarded, '今天的建材已經拿過了');
     } catch (error) { toast(error.message); }
-    zero.disabled = false;
-  }}, '今天零花費');
+    setOff(zero, false);
+  }}, '今天零花費'));
 
   // 存完換一張新表單（新的 id），支出／收入停在剛剛那一邊
   const blank = kind => {

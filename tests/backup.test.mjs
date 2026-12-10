@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {demoStore} from '../assets/store-demo.js';
-import {buildBackup, nextNumber, parseNumber, backupDays, exportLabel} from '../assets/backup.js';
+import {buildBackup, nextNumber, numberHint, parseNumber, backupDays, exportLabel} from '../assets/backup.js';
 
 const memory = () => {
   const m = new Map();
@@ -36,6 +36,11 @@ test('下一個編號接在 Notion 最大號與後台已用的號碼之後', () 
   assert.equal(nextNumber([{number: '460'}]), '461');
   assert.equal(nextNumber([{number: '012'}, {number: null}, {number: 'abc'}]), '456');
   assert.equal(nextNumber([], 7), '008');
+});
+
+test('新號碼只給下限提醒，不幫忙帶入（Notion 之後的號碼後台不知道）', () => {
+  assert.equal(numberHint([{number: '460'}]), '新號碼至少 461，請先到 Notion 確認最大編號');
+  assert.equal(numberHint([]), '新號碼至少 456，請先到 Notion 確認最大編號');
 });
 
 test('編號輸入：全形轉半形、補成三碼、空白＝清掉、其他不收', () => {

@@ -1,7 +1,7 @@
 // 本月：切月份、四個總數、8 類花費與預算剩餘、明細（點一筆可改可刪）。
 import {monthSummary, EXPENSE_CATEGORIES} from './calc.js';
 import {taipeiDate} from './city.js';
-import {h, phrases} from './dom.js';
+import {h, phrases, needsOnline, setOff} from './dom.js';
 import {money} from './format.js';
 import {entryForm, splitCategory, toast} from './record.js';
 
@@ -68,6 +68,7 @@ export function renderMonth(el, {store, member}) {
       h('section', {class: 'card'},
         h('h2', null, '支出類別'),
         h('ul', {class: 'cat-list'}, EXPENSE_CATEGORIES.map(category)),
+        finance.offline && h('p', {class: 'note'}, ...phrases('離線中：', '固定支出和預算', '連上網路後才會算進來')),
         s.hasRecord && finance.fixed.some(f => f.startMonth <= ym && (!f.endMonth || ym <= f.endMonth)) && h('p', {class: 'note'}, '金額已含固定支出')),
       h('section', {class: 'card'},
         h('h2', null, '明細'),
@@ -88,22 +89,22 @@ export function renderMonth(el, {store, member}) {
 
     // 刪除要按兩次
     let armed = false;
-    const remove = h('button', {type: 'button', class: 'btn danger', onclick: async () => {
+    const remove = needsOnline(h('button', {type: 'button', class: 'btn danger', onclick: async () => {
       if (!armed) {
         armed = true;
         remove.textContent = '再按一次，確定刪除';
         return;
       }
-      remove.disabled = true;
+      setOff(remove, true);
       try {
         await store.deleteEntry(uid, entry.date, entry.id);
         toast('刪掉了');
         if (form.isConnected) list();
       } catch (error) {
         toast(error.message);
-        remove.disabled = false;
+        setOff(remove, false);
       }
-    }}, '刪除這筆');
+    }}, '刪除這筆'));
 
     el.replaceChildren(h('h1', null, '修改紀錄'), form, remove,
       h('button', {type: 'button', class: 'link', onclick: list}, '不改了，回明細'));

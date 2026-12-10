@@ -1,3 +1,6 @@
+/** 沒有網路時的提醒（Edward 指定的字，一字不改） */
+export const OFFLINE_TEXT = '目前沒有網路，請等待有網路的時候再進行';
+
 /** 金額顯示：四捨五入到整數＋千分位 */
 export const money = n => (Math.round(n) || 0).toLocaleString('en-US');
 

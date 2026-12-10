@@ -236,3 +236,127 @@ test('?demo=1 只在本機網址有效，會記住，?demo=0 取消', () => {
   assert.equal(wantsDemo(at('localhost'), storage), false);
   assert.equal(wantsDemo(undefined, storage), false);
 });
+
+// ---------- 健檢：不知道雲端原本內容時，絕不寫入 ----------
+
+/** 在 fakeSdk 上加寫入功能，記下每次 setDoc */
+function writableSdk(options) {
+  const sdk = fakeSdk(options);
+  const writes = [];
+  class FieldPath { constructor(...parts) { this.parts = parts; } }
+  Object.assign(sdk.firestore, {
+    FieldPath,
+    deleteField: () => 'DELETE',
+    setDoc: (r, data, opts) => { writes.push({path: r.path, data, fields: opts?.mergeFields?.map(f => f.parts?.join('.') ?? f)}); return Promise.resolve(); },
+  });
+  return {sdk, writes};
+}
+
+test('新裝置離線、沒有暫存：健檢標成讀不到，存檔一律拒絕，不會把資產寫成 0', async t => {
+  t.mock.method(console, 'warn', () => {});
+  const user = {uid: 'u1', email: 'a@x.tw'};
+  const {sdk, writes} = writableSdk({online: false, user, cache: {'members/u1': {uid: 'u1', status: 'approved'}}});
+  const store = await firebaseStore(CONFIG, sdk);
+  await firstMember(store);
+  const finance = await store.getFinance('u1');
+  assert.equal(finance.offline, true);           // 畫面據此顯示「要連上網路」
+  assert.deepEqual(finance.fixed, []);            // 本月照樣能用空的健檢顯示
+  const assets = structuredClone(finance.assets);
+  assets.end.fund = 5;
+  await assert.rejects(store.saveFinance('u1', {assets}), /連上網路/);
+  await assert.rejects(store.saveFinance('u1', {budgets: {'🍔 餐食': 1}}), /連上網路/);
+  assert.deepEqual(writes, []);
+});
+
+test('沒先讀過健檢就存：拒絕（不能從不知道的內容算差異）', async t => {
+  t.mock.method(console, 'warn', () => {});
+  const user = {uid: 'u1', email: 'a@x.tw'};
+  const {sdk, writes} = writableSdk({online: true, user, server: {'members/u1': {uid: 'u1', status: 'approved'}}});
+  const store = await firebaseStore(CONFIG, sdk);
+  await firstMember(store);
+  await assert.rejects(store.saveFinance('u1', {budgets: {'🍔 餐食': 1}}), /連上網路/);
+  assert.deepEqual(writes, []);
+});
+
+test('離線但這台裝置有暫存：照常讀，只寫有改的那一格', async t => {
+  t.mock.method(console, 'warn', () => {});
+  const user = {uid: 'u1', email: 'a@x.tw'};
+  const stored = {assets: emptyFinance().assets};
+  stored.assets.start.fund = 7;
+  stored.assets.end.fund = 1;
+  const {sdk, writes} = writableSdk({online: false, user,
+    cache: {'members/u1': {uid: 'u1', status: 'approved'}, 'users/u1/data/finance': stored}});
+  const store = await firebaseStore(CONFIG, sdk);
+  await firstMember(store);
+  const finance = await store.getFinance('u1');
+  assert.equal(finance.offline, undefined);
+  assert.equal(finance.assets.start.fund, 7);
+  finance.assets.end.fund = 5;
+  await store.saveFinance('u1', {assets: finance.assets});
+  assert.deepEqual(writes.map(w => w.fields), [['assets.end.fund']]);
+});
+
+test('有網路、雲端還沒有健檢：當成空白，可以存', async t => {
+  t.mock.method(console, 'warn', () => {});
+  const user = {uid: 'u1', email: 'a@x.tw'};
+  const {sdk, writes} = writableSdk({online: true, user, server: {'members/u1': {uid: 'u1', status: 'approved'}}});
+  const store = await firebaseStore(CONFIG, sdk);
+  await firstMember(store);
+  const finance = await store.getFinance('u1');
+  assert.equal(finance.offline, undefined);
+  await store.saveFinance('u1', {budgets: {'🍔 餐食': 1}});
+  assert.deepEqual(writes.map(w => w.fields), [['budgets.🍔 餐食']]);
+});
+
+// ---------- 註冊：會員資料的監聽還沒回答前，不顯示「找不到會員資料」 ----------
+
+function registerSdk({answerMember}) {
+  const {sdk, writes} = writableSdk({online: true, user: null});
+  let current = null;
+  const subs = new Set();
+  const watchers = [];
+  Object.defineProperty(sdk.auth, 'getAuth', {value: () => ({get currentUser() { return current; }})});
+  sdk.auth.onAuthStateChanged = (a, fn) => { subs.add(fn); queueMicrotask(() => fn(current)); return () => subs.delete(fn); };
+  sdk.auth.createUserWithEmailAndPassword = async () => {
+    current = {uid: 'new1', email: 'n@x.tw'};
+    subs.forEach(fn => fn(current));
+    return {user: current};
+  };
+  sdk.firestore.onSnapshot = (r, next) => { watchers.push(next); answerMember?.(r, next); return () => {}; };
+  return {sdk, writes, watchers};
+}
+
+test('註冊時網路慢：過了好幾秒監聽都還沒回，不會跳「找不到會員資料」', async t => {
+  t.mock.method(console, 'warn', () => {});
+  const {sdk, watchers} = registerSdk({});
+  const store = await firebaseStore(CONFIG, sdk);
+  const seen = [];
+  store.onAuth(m => seen.push(m?.status ?? null));
+  t.mock.timers.enable({apis: ['setTimeout']});
+  await store.register({name: '小明', email: 'n@x.tw', password: 'secret1'});
+  for (let i = 0; i < 10; i++) { t.mock.timers.tick(1000); await new Promise(r => queueMicrotask(r)); }
+  assert.ok(!seen.includes('missing'), seen.join());
+  // 監聽終於回來：會員資料在，顯示待開通
+  watchers.at(-1)({exists: () => true, data: () => ({uid: 'new1', status: 'pending'}), metadata: {fromCache: false}});
+  assert.equal(seen.at(-1), 'pending');
+});
+
+test('註冊中伺服器已經回答「沒有會員資料」而且寫入失敗：註冊結束後顯示找不到會員資料', async t => {
+  t.mock.method(console, 'warn', () => {});
+  const {sdk, watchers} = registerSdk({});
+  sdk.firestore.setDoc = () => { throw Object.assign(new Error('x'), {code: 'invalid-argument'}); };
+  // 帳號建好後、寫會員資料前，伺服器先回答「沒有會員資料」（註冊中，這時先不理）
+  const create = sdk.auth.createUserWithEmailAndPassword;
+  sdk.auth.createUserWithEmailAndPassword = async (...args) => {
+    const result = await create(...args);
+    await new Promise(r => setTimeout(r, 0));
+    watchers.at(-1)({exists: () => false, data: () => undefined, metadata: {fromCache: false}});
+    return result;
+  };
+  const store = await firebaseStore(CONFIG, sdk);
+  const seen = [];
+  store.onAuth(m => seen.push(m?.status ?? null));
+  await assert.rejects(store.register({name: '小明', email: 'n@x.tw', password: 'secret1'}), /格式/);
+  await new Promise(r => setTimeout(r, 0));
+  assert.equal(seen.at(-1), 'missing');
+});

@@ -5,7 +5,7 @@ import config from '../config.js';
 import {createStore} from './store.js';
 import {h, phrases, userLabel, local, themeButton, waiting} from './dom.js';
 import {renderIntro, renderRegister, renderLogin, renderWaiting, renderDisabled, renderMissing, renderOffline,
-  renderLock, hasLock, setLock, clearLock, pinInput, pinDigits} from './auth-ui.js';
+  renderLock, hasLock, setLock, clearLock, pinInput, pinDigits, watchAway, closeOverlays, park} from './auth-ui.js';
 import {renderRecord, toast} from './record.js';
 import {renderMonth} from './month.js';
 import {renderCity} from './city-view.js';
@@ -27,11 +27,34 @@ let store, member = null;
 let tab = 'record';
 let unlocked = null; // 這次開啟已經解鎖的 uid
 let counted = null;  // 這次開啟已經記過「開啟次數」的 uid
+let parked = null;   // 重新上鎖時收起來的畫面 {uid, restore}，解鎖後原樣放回
+let badge = null;    // 上方的「編號 用戶」標籤
+const COUNTED = ['pending', 'approved', 'disabled']; // 真的有會員資料的狀態才記使用次數
 
+// 先登出成功才清密碼鎖：登出失敗時，這台裝置上的帳還是要鎖著
 async function logout() {
+  await store.logout();
   clearLock();
   tab = 'record';
-  await store.logout();
+}
+
+function showLock(uid) {
+  renderLock(root, {uid, logout, unlock: () => {
+    unlocked = uid;
+    const kept = parked;
+    parked = null;
+    if (kept?.uid === uid) kept.restore();
+    else show();
+  }});
+}
+
+/** 切到背景超過 1 分鐘再回來：蓋上密碼鎖，連圖表視窗、慶祝畫面一起收掉 */
+function relock() {
+  if (!member || unlocked !== member.uid || !hasLock(member.uid)) return;
+  closeOverlays();
+  unlocked = null;
+  parked = {uid: member.uid, restore: park(root)};
+  showLock(member.uid);
 }
 
 function showGuest(screen) {
@@ -42,18 +65,16 @@ function showGuest(screen) {
 
 function show() {
   if (!member) {
-    unlocked = counted = null;
+    unlocked = counted = parked = null;
     if (local.get(HAS_ACCOUNT)) return showGuest('login');
     if (shouldGuide()) return renderInstallGuide(root, {config, done: show});
     return showGuest('intro');
   }
   local.set(HAS_ACCOUNT, '1');
   const {uid} = member;
-  if (unlocked !== uid && hasLock(uid)) {
-    return renderLock(root, {uid, logout, unlock: () => { unlocked = uid; show(); }});
-  }
+  if (unlocked !== uid && hasLock(uid)) return showLock(uid);
   unlocked = uid;
-  if (counted !== uid) {
+  if (counted !== uid && COUNTED.includes(member.status)) {
     counted = uid;
     store.touchUsage(uid, {open: true}).catch(error => console.warn(error));
   }
@@ -71,8 +92,9 @@ function showShell() {
   const headerButton = (id, text) => h('button', {type: 'button', class: 'icon-btn', 'data-tab': id, onclick: () => open(id)}, text);
   const tabButton = ([id, icon, text]) => h('button', {type: 'button', 'data-tab': id, onclick: () => open(id)},
     h('span', {class: 'tab-icon', 'aria-hidden': 'true'}, icon), h('span', null, text));
+  badge = h('span', {class: 'badge'}, userLabel(member));
   const header = h('header', {class: 'top'},
-    h('span', {class: 'badge'}, userLabel(member)),
+    badge,
     h('div', {class: 'tools'}, themeButton(), headerButton('health', '健檢'), headerButton('settings', '設定')));
   const nav = h('nav', {class: 'tabs'}, TABS.map(tabButton));
 
@@ -139,7 +161,19 @@ try {
   document.title = config.appName;
   store = await createStore(config);
   store.onWriteError(toast);
-  store.onAuth(next => { stopWaiting(); member = next; show(); });
+  store.onAuth(next => {
+    stopWaiting();
+    const before = member;
+    member = next;
+    // 同一個人、狀態沒變（例如 Edward 剛填了編號）：只換上方標籤，打到一半的記帳不會不見
+    if (before && next && before.uid === next.uid && before.status === next.status) {
+      if (badge) badge.textContent = userLabel(next);
+      if (next.status === 'approved' || unlocked !== next.uid) return; // 鎖著的就繼續鎖著
+    }
+    parked = null;
+    show();
+  });
+  watchAway(document, relock);
 } catch (error) {
   console.error(error);
   stopWaiting();

@@ -3,16 +3,21 @@
 import {csvCell} from './format.js';
 import {taipeiDate} from './city.js';
 
-const NOTION_MAX = 455; // 2026-12-10 Notion「人脈管理」最大編號
+// 2026-12-10 Notion「人脈管理」最大編號。之後 Notion 會再加人，這個數字只能當「至少」，
+// 所以後台只顯示下限提醒，不提供一鍵帶入（帶入會撞到 Notion 已經用掉的號碼）。
+const NOTION_MAX = 455;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const HEADER = ['編號', '日期', '收支', '金額', '類別', '類型', '備註', '付款方式'];
 const isNumber = text => /^\d{1,6}$/.test(text ?? '');
 
-/** 下一個可用編號（建議值，實際仍以 Notion 為準） */
+/** 下一個編號的下限（實際要以 Notion 的最大編號為準） */
 export function nextNumber(members, notionMax = NOTION_MAX) {
   const used = members.map(m => m.number).filter(isNumber).map(Number);
   return String(Math.max(notionMax, ...used) + 1).padStart(3, '0');
 }
+
+/** 後台編號欄下面的提醒文字 */
+export const numberHint = members => `新號碼至少 ${nextNumber(members)}，請先到 Notion 確認最大編號`;
 
 /** 後台輸入的編號 → 三碼字串；空白回 null；不是數字丟錯 */
 export function parseNumber(input) {

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {emptyFinance, yearSummary, indicators, anyoneCrossedMonth, EXPENSE_CATEGORIES} from '../assets/calc.js';
+import {emptyFinance, yearSummary, indicators, anyoneCrossedMonth, EXPENSE_CATEGORIES, SAVING_CATEGORY} from '../assets/calc.js';
 import {indicatorRows} from '../assets/health.js';
 import {share, expenseSlices, monthBars, needWant, gauges, balanceParts, goalBars} from '../assets/charts.js';
 
@@ -27,7 +27,7 @@ test('支出圓環：只畫有花錢的類別，編號固定跟著類別，起�
 test('12 個月長條：共用同一把尺', () => {
   const bars = monthBars(year);
   assert.equal(bars.months.length, 12);
-  assert.deepEqual(bars.months[0], {month: 1, income: 1000, expense: 400, incomeW: 1, expenseW: 0.4});
+  assert.deepEqual(bars.months[0], {month: 1, income: 1000, expense: 400, saving: 0, recorded: true, incomeW: 1, expenseW: 0.4});
   assert.equal(bars.months[2].expenseW, 0.6);
   assert.equal(bars.empty, false);
   const none = monthBars(empty);
@@ -78,4 +78,21 @@ test('跨月提醒：只看已開通的客戶；一個人讀失敗不影響其�
   const others = [{...m('admin'), isAdmin: true}, m('wait', 'pending'), m('bad'), m('one')];
   assert.equal(await anyoneCrossedMonth(store, others), false);
   assert.equal(await anyoneCrossedMonth(store, [...others, m('two')]), true);
+});
+
+test('緊急預備金：跟畫面一樣用 toFixed(1) 判斷（6.05 顯示 6.0 個月，就是達標）', () => {
+  const raw = {savingRate: null, needRatio: null, wantRatio: null, insTaxRatio: null, freedom: null, emergencyMonths: 6.05, debtRatio: null};
+  const rows = indicatorRows(year, emptyFinance());
+  assert.equal(6.05.toFixed(1), '6.0');
+  assert.equal(gauges(raw, rows)[5].status, 'good');
+});
+
+test('每月長條：只有儲蓄投資的月份不算「沒有紀錄」', () => {
+  const saved = yearSummary({'2026-02': [e('2026-02-05', 'expense', 3000, SAVING_CATEGORY, '儲蓄')]}, emptyFinance(), 2026);
+  assert.equal(saved.months[1].saving, 3000);
+  const bars = monthBars(saved);
+  assert.equal(bars.empty, false);
+  assert.deepEqual([bars.months[1].saving, bars.months[1].recorded], [3000, true]);
+  assert.equal(bars.months[0].recorded, false);
+  assert.equal(monthBars(year).months[0].recorded, true);
 });

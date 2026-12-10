@@ -212,3 +212,37 @@ test('createStore：沒有 firebase 設定就是示範模式', async () => {
     assert.equal((await signUp(s, A)).status, 'pending');
   } finally { delete globalThis.localStorage; }
 });
+
+// ---------- 沒有網路：不能記帳或修改（示範模式也一樣） ----------
+import {onlineOnly, OFFLINE_TEXT} from '../assets/store.js';
+
+test('沒有網路時：記帳、修改、刪除、零花費、健檢一律擋下；瀏覽照常', async () => {
+  assert.equal(OFFLINE_TEXT, '目前沒有網路，請等待有網路的時候再進行');
+  const nav = {onLine: true};
+  const s = onlineOnly(demoStore(memory()), nav);
+  await s.register({name: '管理員', email: 'admin@demo', password: 'admin123'});
+  const a = await s.register({name: '王小明', email: 'ming@x.tw', password: 'secret1'});
+  await s.login('admin@demo', 'admin123');
+  await s.setMember(a.uid, {status: 'approved'});
+  await s.login('ming@x.tw', 'secret1');
+  await s.putEntry(a.uid, entry('1'));
+  await s.saveFinance(a.uid, {budgets: {'🍔 餐食': 1}});
+
+  nav.onLine = false;
+  for (const write of [() => s.putEntry(a.uid, entry('2')), () => s.moveEntry(a.uid, '2026-12-10', entry('1', '2026-11-01')),
+    () => s.deleteEntry(a.uid, '2026-12-10', '1'), () => s.saveFinance(a.uid, {budgets: {}}),
+    () => s.addMaterialDay(a.uid, '2026-12-10')]) {
+    await assert.rejects(write(), {message: OFFLINE_TEXT});
+  }
+  assert.deepEqual((await s.getMonth(a.uid, '2026-12')).map(e => e.id), ['1']); // 讀照常、什麼都沒被改
+  assert.equal((await s.getFinance(a.uid)).budgets['🍔 餐食'], 1);
+
+  nav.onLine = true; // 網路回來馬上可以
+  await s.putEntry(a.uid, entry('2'));
+  assert.equal((await s.getMonth(a.uid, '2026-12')).length, 2);
+});
+
+test('createStore 回傳的 store 已經套上沒網路的保護', async () => {
+  const s = await createStore({firebase: null});
+  assert.equal(s.putEntry.name, 'onlineOnly');
+});

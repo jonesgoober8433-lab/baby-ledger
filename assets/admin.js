@@ -3,13 +3,13 @@
 import config from '../config.js';
 import {createStore} from './store.js';
 import {h, phrases, themeButton, waiting} from './dom.js';
-import {renderLogin, renderLock, hasLock, clearLock} from './auth-ui.js';
+import {renderLogin, renderLock, hasLock, clearLock, watchAway, closeOverlays, park} from './auth-ui.js';
 import {renderHealth} from './health.js';
 import {monthSummary, anyoneCrossedMonth, EXPENSE_CATEGORIES, INCOME_CATEGORIES, SAVING_CATEGORY} from './calc.js';
 import {cityState, taipeiDate, PARTS} from './city.js';
 import {money} from './format.js';
 import {toast, splitCategory} from './record.js';
-import {buildBackup, nextNumber, parseNumber, exportLabel, backupDays, byTime} from './backup.js';
+import {buildBackup, numberHint, parseNumber, exportLabel, backupDays, byTime} from './backup.js';
 
 const STATUS = {pending: '待開通', approved: '使用中', disabled: '已停用'};
 const REMIND_AFTER_DAYS = 30;
@@ -17,6 +17,7 @@ const REMIND_AFTER_DAYS = 30;
 const root = document.getElementById('app');
 let store, me = null;
 let unlocked = null;
+let parked = null;  // 重新上鎖時收起來的畫面 {uid, restore}
 let latest = 0;    // 只畫最後一次讀到的資料
 let deleted = [];   // 剛刪掉的人：提醒要一直留著，直到按「處理好了」
 const fileUrls = []; // 下載用的暫時網址，登出時收回
@@ -37,10 +38,31 @@ function page(className, ...children) {
   root.replaceChildren(h('main', {class: `page admin ${className}`}, ...children));
 }
 
+// 先登出成功才清密碼鎖
 async function logout() {
-  clearLock();
   history.replaceState(null, '', location.pathname);
   await store.logout();
+  clearLock();
+}
+
+function showLock(uid) {
+  renderLock(root, {uid, logout, unlock: () => {
+    unlocked = uid;
+    const kept = parked;
+    parked = null;
+    if (kept?.uid === uid) kept.restore();
+    else show();
+  }});
+}
+
+/** 切到背景超過 1 分鐘再回來：蓋上密碼鎖（圖表視窗一起收掉），解鎖後回到原本的畫面 */
+function relock() {
+  if (!me?.isAdmin || unlocked !== me.uid || !hasLock(me.uid)) return;
+  closeOverlays();
+  unlocked = null;
+  latest++; // 還在讀的名單回來也不要畫出來
+  parked = {uid: me.uid, restore: park(root)};
+  showLock(me.uid);
 }
 
 const topBar = () => h('div', {class: 'admin-top'},
@@ -121,7 +143,6 @@ function numberForm(m, members) {
   const input = h('input', {id: `number-${m.uid}`, inputmode: 'numeric', autocomplete: 'off', maxlength: '6', placeholder: '還沒填'});
   input.value = m.number ?? '';
   const line = h('p', {class: 'msg bad', role: 'alert'});
-  const suggestion = nextNumber(members);
   return h('form', {class: 'stack', onsubmit: async event => {
     event.preventDefault();
     line.textContent = '';
@@ -137,8 +158,7 @@ function numberForm(m, members) {
   }},
     h('label', {for: `number-${m.uid}`}, '編號（以 Notion 為準）'),
     h('div', {class: 'number-row'}, input, h('button', {class: 'btn'}, '儲存')),
-    !m.number && h('button', {type: 'button', class: 'link', onclick: () => { input.value = suggestion; }},
-      `Notion 沒有這個人？帶入新號 ${suggestion}`),
+    !m.number && h('p', {class: 'note'}, numberHint(members)),
     line);
 }
 
@@ -235,7 +255,7 @@ async function listView(ticket) {
   // 名單先畫出來再算；算失敗只是沒有提醒
   anyoneCrossedMonth(store, members).then(crossed => {
     if (crossed) reminder.append(h('section', {class: 'card', role: 'status'},
-      h('p', {class: 'center-text'}, ...phrases('第一位客戶', '已用到跨月，', '可以請小Edward', '加「本月小結」', '功能了'))));
+      h('p', {class: 'center-text'}, ...phrases('第一位客戶', '已用到跨月，', '可以請小Edward\u00a0加「本月小結」', '功能了'))));
   }).catch(error => console.warn(error));
 }
 
@@ -310,16 +330,14 @@ async function detailView(ticket, uid) {
 async function show() {
   const ticket = ++latest;
   if (!me) {
-    unlocked = null;
+    unlocked = parked = null;
     deleted = [];
     fileUrls.splice(0).forEach(url => URL.revokeObjectURL(url));
     return renderLogin(root, {store, go: () => location.assign('./index.html')});
   }
   if (!me.isAdmin) return page('narrow', h('p', {class: 'loading'}, '沒有權限'), button('登出', logout, 'ghost'));
   const {uid} = me;
-  if (unlocked !== uid && hasLock(uid)) {
-    return renderLock(root, {uid, logout, unlock: () => { unlocked = uid; show(); }});
-  }
+  if (unlocked !== uid && hasLock(uid)) return showLock(uid);
   unlocked = uid;
   try {
     const target = location.hash.slice(1);
@@ -335,8 +353,9 @@ const stopWaiting = waiting(root);
 try {
   store = await createStore(config);
   store.onWriteError(toast);
-  addEventListener('hashchange', () => show());
-  store.onAuth(next => { stopWaiting(); me = next; show(); });
+  addEventListener('hashchange', () => { parked = null; show(); });
+  store.onAuth(next => { stopWaiting(); me = next; parked = null; show(); });
+  watchAway(document, relock);
 } catch (error) {
   console.error(error);
   stopWaiting();

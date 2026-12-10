@@ -303,5 +303,6 @@ html:has(dialog.charts[open]) { overflow: hidden; }
 .m-none { color: var(--muted); font-size: 13px; }
 .m-kind { color: var(--muted); }
 .m-value { text-align: right; }
+.m-save { grid-column: 1 / -1; color: var(--muted); font-size: 13px; }
 .split { display: flex; gap: 2px; height: 32px; border-radius: 6px; overflow: hidden; }
 .split span { display: grid; place-items: center; flex-basis: 0; min-width: 4px; color: var(--card); font-size: 14px; font-weight: 700; white-space: nowrap; }

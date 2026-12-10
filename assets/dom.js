@@ -1,4 +1,5 @@
 // 畫面小工具。所有文字都走文字節點（等同 textContent），不用 innerHTML。
+import {OFFLINE_TEXT} from './format.js';
 
 /** h('button', {class:'btn', onclick}, '文字', 子元素…)；null/false 的子元素會略過 */
 export function h(tag, props, ...children) {
@@ -56,3 +57,43 @@ export function waiting(root, ms = 20000) {
   }, ms);
   return () => clearTimeout(timer);
 }
+
+// ---------- 沒有網路：要網路的按鈕／欄位停用，提醒文字出現；網路回來馬上恢復（已打的字不動） ----------
+// 要網路的控制項標 data-online；data-off="1" 是因為別的原因停用（例如送出中），網路回來也不打開。
+
+export const isOnline = () => globalThis.navigator?.onLine !== false;
+
+export function paintOnline(el, online = isOnline()) {
+  const off = el.dataset.off === '1';
+  el.disabled = 'online' in el.dataset ? off || !online : off;
+}
+
+/** 因為別的原因停用／恢復（不會跟網路狀態打架） */
+export function setOff(el, off, online = isOnline()) {
+  el.dataset.off = off ? '1' : '';
+  paintOnline(el, online);
+}
+
+/** 標成「沒網路就停用」 */
+export function needsOnline(el) {
+  el.dataset.online = '';
+  paintOnline(el);
+  return el;
+}
+
+/** 「目前沒有網路…」提醒，有網路時藏起來 */
+export function offlineNote() {
+  const line = h('p', {class: 'msg bad offline-note', role: 'alert'}, OFFLINE_TEXT);
+  line.hidden = isOnline();
+  return line;
+}
+
+/** 重新套用網路狀態（scope：剛放回畫面的內容，或整份文件） */
+export function syncOnline(scope = document) {
+  const online = isOnline();
+  for (const el of scope.querySelectorAll('[data-online]')) paintOnline(el, online);
+  for (const line of scope.querySelectorAll('.offline-note')) line.hidden = online;
+}
+
+globalThis.addEventListener?.('online', () => syncOnline());
+globalThis.addEventListener?.('offline', () => syncOnline());

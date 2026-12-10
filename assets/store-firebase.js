@@ -9,7 +9,8 @@
 //   users/{uid}/data/city         {days: [拿到建材的日期], last: 這次加的日期}
 //   meta/backup                   {at: 上次全部備份的時間}
 //
-// 離線：資料庫開了手機本機暫存。寫入只要存進本機就回報成功（不等伺服器），網路回來自己送出。
+// 離線：手機顯示沒有網路時，store.js 的 onlineOnly 直接擋下客戶的寫入。訊號差但還算「有網路」時，
+//   資料庫開了手機本機暫存，寫入只要存進本機就回報成功（不等伺服器），網路回來自己送出。
 //   之後如果伺服器拒絕（例如帳號被停用），會透過 onWriteError 通知畫面。
 // 讀取：先問伺服器，3 秒沒回就用本機暫存，不會卡在「讀取中」。
 //
@@ -24,6 +25,7 @@ const SLOW_MS = 3000;
 export const LEFT_ON_DEVICE = '這台裝置的記帳暫存沒清掉（可能還開著別的分頁）。共用裝置請關掉所有分頁再登出一次';
 export const UNSENT_KEPT = '還有資料沒送出，先留在這台裝置；連上網路後再登入一次就會送出';
 export const SERVER_ONLY = '要連上網路才能讀名單／備份';
+export const FIRST_TIME_ONLINE = '第一次在這台裝置用財務健檢，要先連上網路';
 const DAY = /^20\d\d-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
 export const ENTRY_ID = /^[A-Za-z0-9_-]{1,64}$/;
 const ENTRY_KEYS = ['id', 'kind', 'date', 'amount', 'category', 'type', 'note', 'method', 'createdAt'];
@@ -102,6 +104,8 @@ export const sortEntries = list => list.filter(isObj)
 //     兩台裝置同時改「同一項」裡的不同欄位，後存的整項蓋掉先存的。
 //   - 一台刪掉某項、另一台（還沒重新讀）又改了那一項，那一項會被救回來。
 //   - 寫入之後如果被伺服器拒絕（例如帳號停用），這台裝置會以為已經存過；重新整理就會重新讀。
+//   - 比較的基準一定要是真的讀到的內容（伺服器或本機暫存）。新裝置離線又沒有暫存時，基準是「不知道」，
+//     這時一律不寫：資產是固定欄位，從空白比較會把沒改的每一格都寫成 0，蓋掉雲端的資料。
 
 const FIN_KEYS = ['fixed', 'budgets', 'assets', 'liabilities', 'savings', 'goals'];
 const DEPTH = {fixed: 1, budgets: 1, assets: 2, liabilities: 2, savings: 2, goals: 1};
@@ -251,7 +255,8 @@ export async function firebaseStore(config, sdk = null) {
   const adminDoc = r => serverOnly(() => fsM.getDocFromServer(r));
   const adminDocs = q => serverOnly(() => fsM.getDocsFromServer(q));
   // 自己的記帳、健檢、城市：離線又沒看過（例如離線時進到新的月份）就當成還沒有資料，
-  // 記帳才不會因為「讀不到這個月」而存不進去。健檢的合併只寫有改的項目，不會因此蓋掉雲端的內容。
+  // 記帳才不會因為「讀不到這個月」而存不進去。健檢例外：讀到 NOTHING 只能拿來顯示，
+  // 不能當存檔的基準（見 getFinance／saveFinance）。
   const NOTHING = {exists: () => false, data: () => undefined};
   const readOwn = r => fresh(() => fsM.getDoc(r), () => fsM.getDocFromCache(r), NOTHING);
 
@@ -279,7 +284,8 @@ export async function firebaseStore(config, sdk = null) {
   let memberOff = null, authGen = 0, offlineTimer = null;
   const listeners = new Set();
   const waiters = new Set();
-  let financeBase = null; // {uid, data}：這台裝置上次讀到／寫入的健檢內容
+  let financeBase = null; // {uid, data}：這台裝置上次真的讀到／寫入的健檢內容；null＝不知道，不能存
+  let memberMiss = null;   // 註冊中收到的「沒有會員資料」，註冊結束再處理
 
   function notify(listener) {
     const snapshot = JSON.stringify(current);
@@ -305,24 +311,30 @@ export async function firebaseStore(config, sdk = null) {
   const placeholder = (user, isAdmin, status) => ({uid: user.uid, name: '', email: user.email ?? '', status,
     number: null, createdAt: 0, consentAt: 0, isAdmin});
 
+  /** 會員資料的監聽回答「沒有」：fromCache＝只是本機沒有、伺服器還沒回 */
+  function noMember(user, isAdmin, gen, fromCache) {
+    if (fromCache) {
+      // 先等一下，真的連不上才說
+      clearTimeout(offlineTimer);
+      offlineTimer = setTimeout(() => {
+        if (gen === authGen && current?.uid !== user.uid) setCurrent(placeholder(user, isAdmin, 'offline'));
+      }, 8000);
+      return;
+    }
+    clearTimeout(offlineTimer);
+    setCurrent(placeholder(user, isAdmin, 'missing')); // 伺服器說：有登入帳號、沒有會員資料
+  }
+
   function watchMember(user, isAdmin, gen) {
     clearTimeout(offlineTimer);
     memberOff = fsM.onSnapshot(ref('members', user.uid), snap => {
       if (gen !== authGen) return;
       if (!snap.exists()) {
-        if (registering) return; // 註冊中：會員資料馬上就寫進來
-        if (snap.metadata.fromCache) {
-          // 本機沒有、伺服器還沒回：先等一下，真的連不上才說
-          clearTimeout(offlineTimer);
-          offlineTimer = setTimeout(() => {
-            if (gen === authGen && current?.uid !== user.uid) setCurrent(placeholder(user, isAdmin, 'offline'));
-          }, 8000);
-          return;
-        }
-        clearTimeout(offlineTimer);
-        setCurrent(placeholder(user, isAdmin, 'missing')); // 有登入帳號、沒有會員資料
-        return;
+        // 註冊中：會員資料馬上就寫進來，先記著，註冊結束還是沒有才處理
+        if (registering) return void (memberMiss = {user, isAdmin, gen, fromCache: snap.metadata.fromCache});
+        return noMember(user, isAdmin, gen, snap.metadata.fromCache);
       }
+      memberMiss = null;
       clearTimeout(offlineTimer);
       const data = snap.data();
       setCurrent({...data, uid: user.uid, isAdmin});
@@ -344,6 +356,7 @@ export async function firebaseStore(config, sdk = null) {
     memberOff = null;
     clearTimeout(offlineTimer);
     financeBase = null;
+    memberMiss = null;
     if (!user) return setCurrent(null);
     let isAdmin = false;
     try {
@@ -431,11 +444,12 @@ export async function firebaseStore(config, sdk = null) {
         throw toChinese(error);
       } finally {
         registering = false;
-        // 會員資料沒寫成功：畫面改顯示「找不到會員資料」，可以重新送出
-        if (user && auth.currentUser?.uid === user.uid) {
-          until(m => m?.uid === user.uid, 5000).then(m => {
-            if (m?.uid !== user.uid && auth.currentUser?.uid === user.uid) setCurrent(placeholder(user, false, 'missing'));
-          });
+        // 註冊中監聽已經回答過「沒有」、之後也沒等到會員資料：照一般規則處理
+        // （伺服器說沒有才顯示「找不到會員資料」）。還沒回答的就繼續等監聽，不靠計時器猜。
+        const miss = memberMiss;
+        memberMiss = null;
+        if (miss && miss.user.uid === user?.uid && miss.gen === authGen && current?.uid !== user.uid) {
+          noMember(miss.user, miss.isAdmin, miss.gen, miss.fromCache);
         }
       }
     },
@@ -513,16 +527,23 @@ export async function firebaseStore(config, sdk = null) {
 
     async getFinance(uid) {
       requireRead(uid);
-      const snap = await (uid === current.uid ? readOwn : adminDoc)(financeRef(uid));
+      const mine = uid === current.uid;
+      const snap = await (mine ? readOwn : adminDoc)(financeRef(uid));
+      // 離線、這台裝置也沒看過：不知道雲端有什麼。給空白的健檢讓「本月」能顯示，
+      // 標上 offline，健檢畫面據此要求先連網路；基準維持「不知道」，saveFinance 會拒絕
+      if (snap === NOTHING) {
+        if (mine && financeBase?.uid !== uid) financeBase = null;
+        return {...readFinance({}), offline: true};
+      }
       const data = snap.exists() ? snap.data() : {};
-      if (uid === current?.uid) financeBase = {uid, data: structuredClone(data)};
+      if (mine) financeBase = {uid, data: structuredClone(data)};
       return readFinance(data);
     },
 
     async saveFinance(uid, partial) {
       requireWrite(uid);
-      const base = financeBase?.uid === uid ? financeBase.data : {};
-      const {changes, next} = financeChanges(base, partial);
+      if (financeBase?.uid !== uid) throw new Error(FIRST_TIME_ONLINE);
+      const {changes, next} = financeChanges(financeBase.data, partial);
       if (!changes.length) return;
       const data = {}, fields = [];
       for (const [path, value] of changes) {
