@@ -1,6 +1,7 @@
 // 記一筆：存檔邏輯（可在 node 測）＋表單畫面。「本月」修改紀錄也用同一個表單。
 import {parseAmount, EXPENSE_CATEGORIES, INCOME_CATEGORIES, SAVING_CATEGORY, TYPES} from './calc.js';
-import {taipeiDate, award} from './city.js';
+import {taipeiDate, award, cityState} from './city.js';
+import {celebrate, celebrationKind} from './city-view.js';
 import {h, phrases} from './dom.js';
 
 const WANT_BY_DEFAULT = ['🛍️ 消費', '📦 其他'];
@@ -83,9 +84,16 @@ export function toast(text) {
   setTimeout(() => el.remove(), 3000);
 }
 
-/** 拿到建材時的回饋。之後換成蓋章動畫只要改這裡 */
-export function celebrate(awarded, otherwise) {
-  toast(awarded ? '🧱 寶寶蓋章！拿到 1 個建材' : otherwise);
+/** 有拿到建材就蓋章慶祝，沒有就只顯示短訊息 */
+async function reward(store, uid, awarded, otherwise) {
+  if (!awarded) return toast(otherwise);
+  try {
+    const state = cityState((await store.getMaterialDays(uid)).length);
+    celebrate(celebrationKind(state), state);
+  } catch (error) {
+    console.warn(error);
+    toast('寶寶蓋章！拿到 1 個建材');
+  }
 }
 
 /** 分類字串 '🍔 餐食' → ['🍔', '餐食'] */
@@ -197,7 +205,7 @@ export function renderRecord(el, {store, member}) {
     zero.disabled = true;
     try {
       const {awarded} = await zeroSpend(store, uid);
-      celebrate(awarded, '今天的建材已經拿過了');
+      await reward(store, uid, awarded, '今天的建材已經拿過了');
     } catch (error) { toast(error.message); }
     zero.disabled = false;
   }}, '今天零花費');
@@ -205,7 +213,7 @@ export function renderRecord(el, {store, member}) {
   // 存完換一張新表單（新的 id），支出／收入停在剛剛那一邊
   const blank = kind => {
     const form = entryForm({store, uid, onSaved: ({entry, awarded}) => {
-      celebrate(awarded, '記好了');
+      reward(store, uid, awarded, '記好了');
       if (!form.isConnected) return;
       const next = blank(entry.kind);
       form.replaceWith(next);

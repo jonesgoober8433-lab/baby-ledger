@@ -1,7 +1,7 @@
 // 外殼：決定現在該顯示哪個畫面，登入後是三個分頁＋右上角財務健檢、設定。
 //
 // 每個分頁是一個 render(el, {store, member, config})，把內容畫進 el。
-// 之後的任務各自做成模組（city-view.js、health.js），
+// 之後的任務各自做成模組（health.js），
 // 在下面的 VIEWS 把佔位換掉即可。
 import config from '../config.js';
 import {createStore} from './store.js';
@@ -10,6 +10,7 @@ import {renderIntro, renderRegister, renderLogin, renderWaiting, renderDisabled,
   hasLock, setLock, clearLock, pinInput, pinDigits} from './auth-ui.js';
 import {renderRecord} from './record.js';
 import {renderMonth} from './month.js';
+import {renderCity} from './city-view.js';
 
 const placeholder = title => el => el.replaceChildren(
   h('h1', null, title), h('p', {class: 'lead'}, '這一頁還在蓋'));
@@ -17,7 +18,7 @@ const placeholder = title => el => el.replaceChildren(
 const VIEWS = {
   record: renderRecord,
   month: renderMonth,
-  city: placeholder('我的城市'),
+  city: showCity,
   health: placeholder('財務健檢'),
   settings: renderSettings,
 };
@@ -86,6 +87,15 @@ function showShell() {
 
   root.replaceChildren(header, view, nav);
   open(tab);
+}
+
+async function showCity(el, {store, member}) {
+  el.replaceChildren(h('h1', null, '我的城市'), h('p', {class: 'note'}, '讀取中…'));
+  try {
+    renderCity(el, (await store.getMaterialDays(member.uid)).length);
+  } catch (error) {
+    el.replaceChildren(h('h1', null, '我的城市'), h('p', {class: 'msg bad'}, error.message));
+  }
 }
 
 function renderSettings(el, {member}) {
