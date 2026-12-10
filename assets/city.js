@@ -2,11 +2,24 @@
 
 export const PARTS = ['地基','磚塊','木樑','窗戶','大門','屋頂','煙囪'];
 
-/** 三種村莊風格，依村子順序輪流（第 4 村起重新輪）。house＝那一村屋子的叫法 */
+/**
+ * 三種村莊風格，依村子順序輪流（第 4 村起重新輪）。
+ * names：每一間屋子的名字（店鋪／身分，都是一般名稱、不是真實商號），依屋子序號固定。
+ * 徽派的前 24 個給第 1 村；第 4 村起每村 36 間，用整份清單。
+ */
 export const VILLAGES = [
-  {key: 'hui', name: '徽派山村', house: '白牆黑瓦屋'},
-  {key: 'jn', name: '江南水鄉', house: '水鄉木樓'},
-  {key: 'sk', name: '雪山櫻花村', house: '雪頂小屋'},
+  {key: 'hui', name: '徽派山村', names: [
+    '茶行', '書院', '染坊', '米鋪', '竹編店', '墨坊', '宣紙坊', '豆腐坊', '醬園', '油坊', '木雕坊', '藥舖',
+    '私塾', '祠堂', '糕點舖', '酒坊', '鐵匠舖', '裁縫舖', '陶器舖', '燈籠舖', '繡坊', '香舖', '筆莊', '客棧',
+    '硯台舖', '茶園小舍', '石雕坊', '牌坊亭', '戲樓', '米酒坊', '糖坊', '草鞋舖', '剪紙舖', '雜貨舖', '茶點舖', '驛館']},
+  {key: 'jn', name: '江南水鄉', names: [
+    '酒樓', '船屋', '絲綢莊', '糕餅鋪', '戲台', '茶館', '繡莊', '扇子舖', '紙傘舖', '書畫舖', '草藥行', '麵館',
+    '湯圓舖', '醬菜坊', '漁家', '米行', '布莊', '銀樓', '說書館', '琴坊', '竹器舖', '花舖', '藕粉舖', '粽子舖',
+    '醋坊', '蠶房', '織坊', '胭脂舖', '燒餅舖', '蓮子舖', '香燭舖', '評彈館', '驛站', '餛飩舖', '梳篦舖', '渡口茶亭']},
+  {key: 'sk', name: '雪山櫻花村', names: [
+    '溫泉旅館', '拉麵屋', '神社', '烘焙坊', '滑雪小屋', '甜點屋', '咖哩屋', '木屋民宿', '和菓子屋', '烏龍麵屋', '雪具店', '手作工房',
+    '玩具店', '花店', '郵便局', '書店', '咖啡館', '熱可可屋', '陶藝屋', '天文台', '圍巾店', '蜂蜜屋', '果醬屋', '相館',
+    '壽司屋', '燒烤屋', '茶屋', '鐘樓', '雪橇屋', '鯛魚燒屋', '蠟燭屋', '音樂盒屋', '毛線屋', '火鍋屋', '溜冰小屋', '山莊食堂']},
 ];
 
 const PARTS_PER_HOUSE = PARTS.length;   // 每棟 7 個建材
@@ -31,6 +44,11 @@ export function award(days, today) {
 export const villageSizeOf = village => village === 1 ? FIRST_VILLAGE_HOUSES : LATER_VILLAGE_HOUSES;
 export const villageLook = village => VILLAGES[(village - 1) % VILLAGES.length];
 export const villageTitle = village => `第 ${village} 村・${villageLook(village).name}`;
+/** 第 village 村第 i 間（從 0 起）的名字，固定不變 */
+export const houseName = (village, i) => {
+  const {names} = villageLook(village);
+  return names[i % names.length];
+};
 
 /** 第 village 村之前所有村子的總棟數 */
 export const housesBefore = village =>

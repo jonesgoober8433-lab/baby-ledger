@@ -30,88 +30,225 @@ const sparks = (x, y, s = 1) => `<g transform="translate(${x} ${y}) scale(${s})"
 const place = (markup, x, y, width, height, cls = '') =>
   markup.replace('<svg class="', `<svg x="${x}" y="${y}" width="${width}" height="${height}" class="${cls} `);
 
-// ---------- 屋子：三種風格 × 7 個部位（座標以地面中心為 0,0，往上是負的） ----------
+// ---------- 屋子：每村共用牆色、屋瓦、屋簷，每一間的屋型、門窗、點綴色、招牌小物都不同 ----------
+// 座標以地面中心為 0,0，往上是負的。依屋子序號 i 決定外觀（固定不變，不用亂數）。
 
 const SKC = ['#4F8FD6', '#E2604E', '#4FAE84', '#F2A93B', '#9C6ADE', '#36AFC0']; // 雪山村彩色屋頂
-const ART = {
-  hui: { // 徽派：白牆、黑瓦、馬頭牆、油菜花
-    parts: [
-      () => R(-42, -13, 84, 11, 5, '#B5AEA2') + `<path d="M-20 -12v9M4 -12v9M26 -12v9" stroke="#8F887D" stroke-width="2"/>`,
-      () => R(-33, -50, 66, 39, 6, '#FBF8F1') + `<path d="M-30.5 -19h61v6h-61z" fill="#DCD6CA"/>`,
-      () => R(-37, -56, 74, 8, 3, '#7A5A44') + `<path d="M-31 -47h62" stroke="#CFC6B6" stroke-width="2"/>`,
-      () => [-28, 17].map(x => R(x, -45, 11, 11, 2.5, '#3E434C') + `<path d="M${x + 5.5} -45v11M${x} -39.5h11" stroke="#E9E2D3" stroke-width="1.6"/>`).join(''),
-      () => `<path class="ol" d="M-16 -33h32l-4 -7h-24z" fill="#3E434C"/>` + R(-10, -31, 20, 20, 2, '#3E434C') + `<path d="M0 -30v18" stroke="#7A818C" stroke-width="1.6"/><circle cx="-3" cy="-21" r="1.6" fill="#F6C453"/><circle cx="3" cy="-21" r="1.6" fill="#F6C453"/>`,
-      () => {
-        const gable = `<path class="ol" d="M-48 -50V-66H-40V-80H-30V-50Z" fill="#FBF8F1"/>` + R(-51, -70, 14, 5, 2, '#3E434C') + R(-43, -84, 16, 5, 2, '#3E434C');
-        return `<path class="ol" d="M-40 -51Q0 -57 40 -51L29 -70H-29Z" fill="#3E434C"/><path d="M-20 -57v-9M-10 -58v-10M0 -58v-10M10 -58v-10M20 -57v-9" stroke="#646B76" stroke-width="2.4"/><path class="ol" d="M-33 -72H33" fill="none" style="stroke-width:6"/>${gable}<g transform="scale(-1 1)">${gable}</g>`;
-      },
-      () => R(10, -90, 10, 24, 2, '#A8A196') + R(8, -94, 14, 6, 2, '#3E434C'),
-    ],
-    deco: (v, full) => (full ? rapeClump(-47, -2) + (v % 2 ? rapeClump(47, -2) : '') : ''),
-    smokeAt: [16, -100],
-  },
-  jn: { // 江南：木造二樓、翹屋簷、紅燈籠
-    parts: [
-      () => R(-44, -14, 88, 12, 4, '#CFC7B8') + `<path d="M-44 -8h88M-28 -14v6M-6 -14v6M16 -14v6M36 -14v6M-18 -8v6M6 -8v6M28 -8v6" stroke="#9E968A" stroke-width="1.6"/>`,
-      () => `<rect x="-34" y="-52" width="68" height="41" rx="5" fill="#F7F2E8"/><path d="M-34 -47a5 5 0 0 1 5-5h58a5 5 0 0 1 5 5v13h-68z" fill="#A0703F"/><rect class="ol" x="-34" y="-52" width="68" height="41" rx="5" fill="none"/>`,
-      () => R(-38, -37, 76, 6, 2.5, '#7A3E2A') + R(-37, -52, 6, 41, 2, '#7A3E2A') + R(31, -52, 6, 41, 2, '#7A3E2A'),
-      () => [-23, 8].map(x => R(x, -50, 15, 11, 2, '#F6C97A') + `<path d="M${x + 5} -50v11M${x + 10} -50v11M${x} -44.5h15" stroke="#7A3E2A" stroke-width="1.6"/>`).join(''),
-      () => R(-10, -30, 20, 19, 2, '#7A4A2C') + `<path d="M0 -30v19" stroke="${O}" stroke-width="2"/><circle cx="-3" cy="-20" r="1.5" fill="#F6C453"/><circle cx="3" cy="-20" r="1.5" fill="#F6C453"/>`,
-      () => {
-        const curl = `<path class="ol" d="M-40 -52Q-50 -52 -55 -62Q-46 -57 -34 -59Z" fill="#5E6670"/>`;
-        return `${curl}<g transform="scale(-1 1)">${curl}</g><path class="ol" d="M-44 -51L-28 -74H28L44 -51Z" fill="#5E6670"/><path d="M-30 -56l8-14M-15 -55l4-16M0 -55v-16M15 -55l-4-16M30 -56l-8-14" stroke="#7D8590" stroke-width="2.2"/>`
-          + R(-32, -80, 64, 7, 3, '#4B525B') + `<path class="ol" d="M-32 -77q-6 0-8-8M32 -77q6 0 8-8" fill="none"/>`;
-      },
-      () => R(12, -86, 9, 20, 2, '#B9B1A4') + R(10, -89, 13, 5, 2, '#4B525B'),
-    ],
-    deco: (v, full) => [-30, 30].map(x => `<path d="M${x} -51v5" stroke="${O}" stroke-width="1.6"/><ellipse class="ol" cx="${x}" cy="-40" rx="5.5" ry="6.5" fill="#E0412F" style="stroke-width:2"/><path d="M${x - 2} -33.5h4M${x - 2} -46.5h4" stroke="#F6C453" stroke-width="2.4"/>`).join('')
-      + (full ? `<path class="ol" d="M-50 -2l2-9h10l2 9z" fill="#C0674E" style="stroke-width:2.5"/>${blob([[-43, -16, 5], [-48, -13, 4], [-38, -13, 4]], '#6FB35A', 2)}` : ''),
-    smokeAt: [16, -96],
-  },
-  sk: { // 雪山櫻花：彩色屋頂積雪、櫻花
-    parts: [
-      () => R(-40, -13, 80, 11, 5, '#B8AFA3'),
-      () => R(-31, -50, 62, 39, 6, '#F6E7CF') + `<path d="M-29 -40h58M-29 -30h58M-29 -20h58" stroke="#E2CBA6" stroke-width="2"/>`,
-      () => R(-34, -54, 68, 7, 3, '#8A5636') + R(-33, -50, 5, 38, 2, '#8A5636') + R(28, -50, 5, 38, 2, '#8A5636'),
-      () => [-25, 11].map(x => R(x, -45, 14, 13, 3, 'var(--glass)') + `<path d="M${x + 7} -45v13M${x} -38.5h14" stroke="#FFFFFF" stroke-width="1.8"/>` + R(x - 2, -32, 18, 4, 2, '#8A5636', 'style="stroke-width:2"') + `<circle cx="${x + 3}" cy="-33" r="2.2" fill="#F07C9A"/><circle cx="${x + 9}" cy="-33" r="2.2" fill="#F6C453"/>`).join(''),
-      v => `<path class="ol" d="M-8 -11V-23a8 8 0 0 1 16 0v12z" fill="${SKC[(v + 2) % 6]}"/><circle cx="4" cy="-17" r="1.6" fill="#F6C453"/>`,
-      v => `<path class="ol" d="M-46 -47L0 -87L46 -47Z" fill="${SKC[v % 6]}"/><path d="M-23 -67L0 -87L23 -67q-4 5-8 0q-3.5 5-7.5 0q-3.5 5-7.5 0q-3.5 5-7.5 0q-3.5 5-7.5 0q-4 5-8 0Z" fill="#FFFFFF" stroke="${O}" stroke-width="2.5" stroke-linejoin="round"/><circle class="ol" cx="0" cy="-58" r="5" fill="var(--glass)" style="stroke-width:2.5"/>`,
-      () => R(17, -84, 10, 24, 2, '#C0674E') + `<path class="ol" d="M15 -83q7-7 14 0z" fill="#FFFFFF" style="stroke-width:2"/>`,
-    ],
-    deco: (v, full) => (full ? sakura(47, -2, .55) : ''),
-    smokeAt: [22, -94],
-  },
+const PALETTE = {
+  hui: {wall: '#FBF8F1', shade: '#DCD6CA', tile: '#3E434C', tileLine: '#646B76', beam: '#7A5A44', base: '#B5AEA2', door: '#3E434C', pane: '#3E434C', bar: '#E9E2D3',
+    accents: ['#C2473A', '#3F6FA8', '#4E8F5A', '#D9A33A', '#8A5A9E', '#2E8C8C']},
+  jn: {wall: '#F7F2E8', shade: '#A0703F', tile: '#5E6670', tileLine: '#7D8590', beam: '#7A3E2A', base: '#CFC7B8', door: '#7A4A2C', pane: '#F6C97A', bar: '#7A3E2A',
+    accents: ['#E0412F', '#3F6FA8', '#2F8F6A', '#E58F2A', '#A0479B', '#C9A227']},
+  sk: {wall: '#F6E7CF', shade: '#E2CBA6', tile: '#FFFFFF', tileLine: '#E2CBA6', beam: '#8A5636', base: '#B8AFA3', door: '#8A5636', pane: 'var(--glass)', bar: '#FFFFFF',
+    accents: SKC},
 };
+
+/** 屋型：單層、兩層、帶院子、閣樓、寬屋、塔樓 */
+export const SHAPES = ['單層', '兩層', '帶院子', '閣樓', '寬屋', '塔樓'];
+const GEOM = [
+  {cx: 0, hw: 33, h: 40, rh: 22},
+  {cx: 0, hw: 31, h: 68, rh: 20, two: true},
+  {cx: -14, hw: 28, h: 40, rh: 20, yard: [14, 54]},
+  {cx: 0, hw: 30, h: 42, rh: 34, attic: true},
+  {cx: 0, hw: 48, h: 34, rh: 18, wide: true},
+  {cx: -12, hw: 28, h: 40, rh: 20, tower: {x: 30, hw: 12, h: 82}},
+];
+/** 招牌小物：旗幟、水井、大樹、酒桶、屋頂招牌、遮陽棚 */
+const PROPS = ['banner', 'well', 'tree', 'barrels', 'roofSign', 'awning'];
+
+/** 第 i 間（從 0 起）的外觀組合。屋型 × 招牌小物每村都不重複 */
+export function houseVariant(i) {
+  const row = Math.floor(i / 6);
+  return {shape: i % 6, prop: row % 6, door: (i + row) % 4, win: (i + 2 * row) % 3, accent: (i * 5 + row) % 6};
+}
+
+function layout(key, i) {
+  const V = houseVariant(i), G = GEOM[V.shape], P = PALETTE[key] ?? PALETTE.hui;
+  const x0 = G.cx - G.hw, x1 = G.cx + G.hw, wy = -11 - G.h;
+  const roofTop = key === 'sk' ? wy - G.rh - 14 : wy - G.rh;
+  const right = G.tower ? G.tower.x + G.tower.hw + 4 : G.yard ? G.yard[1] + 4 : x1 + 8;
+  const sideRight = !G.tower && !G.yard; // 樹、酒桶放右邊；右邊有塔樓或院子時放左邊
+  const chimX = G.cx - G.hw * .45, chimTop = key === 'sk' ? wy - G.rh - 12 : roofTop - 4; // 雪山屋頂比較陡，煙囪要更高才露得出來
+  return {V, G, P, key, i, x0, x1, wy, roofTop, chimX, chimTop, fx0: x0 - 8, fx1: right, accent: P.accents[V.accent], sideRight};
+}
+
+const pane = (L, x, y) => {
+  const {P, V} = L;
+  if (V.win === 1) return `<circle class="ol" cx="${x}" cy="${y}" r="6.5" fill="${P.pane}" style="stroke-width:3"/><path d="M${x - 6} ${y}h12M${x} ${y - 6}v12" stroke="${P.bar}" stroke-width="1.6"/>`;
+  if (V.win === 2) return R(x - 5, y - 8, 10, 16, 2, P.pane, 'style="stroke-width:3"') + `<path d="M${x - 1.7} ${y - 8}v16M${x + 1.7} ${y - 8}v16" stroke="${P.bar}" stroke-width="1.4"/>`;
+  return R(x - 6, y - 6, 12, 12, 2.5, P.pane, 'style="stroke-width:3"') + `<path d="M${x} ${y - 6}v12M${x - 6} ${y}h12" stroke="${P.bar}" stroke-width="1.6"/>`;
+};
+
+function windowSpots({G, x0, x1, wy}) {
+  const {cx, hw, h} = G;
+  if (G.two) return [[cx - hw * .55, wy + h * .24], [cx, wy + h * .24], [cx + hw * .55, wy + h * .24], [cx - hw * .66, -28], [cx + hw * .66, -28]];
+  if (G.wide) return [-.76, -.42, .42, .76].map(k => [cx + hw * k, wy + h * .44]);
+  return [[cx - hw * .6, wy + h * .44], [cx + hw * .6, wy + h * .44]];
+}
+
+function door({G, P, V, key, accent}) {
+  const {cx} = G, fill = key === 'sk' ? accent : P.door;
+  if (V.door === 1) return R(cx - 10, -32, 20, 21, 2, fill) + `<path d="M${cx} -31v19" stroke="${O}" stroke-width="2"/><circle cx="${cx - 3}" cy="-21" r="1.6" fill="#F6C453"/><circle cx="${cx + 3}" cy="-21" r="1.6" fill="#F6C453"/>`;
+  if (V.door === 2) return `<path class="ol" d="M${cx - 11} -11A12 12 0 1 1 ${cx + 11} -11Z" fill="${fill}"/><circle cx="${cx + 5}" cy="-20" r="1.6" fill="#F6C453"/>`;
+  if (V.door === 3) return R(cx - 14, -30, 28, 19, 2, '#5A4031') + `<path class="ol" d="M${cx - 14} -30h28v9l-4.7 2.5-4.7-2.5-4.6 2.5-4.7-2.5-4.6 2.5-4.7-2.5z" fill="${accent}" style="stroke-width:2.5"/>`;
+  return `<path class="ol" d="M${cx - 9} -11V-27a9 9 0 0 1 18 0V-11Z" fill="${fill}"/><circle cx="${cx + 4}" cy="-19" r="1.6" fill="#F6C453"/>`;
+}
+
+/** 村子的屋頂語彙：徽派黑瓦＋馬頭牆、江南翹簷、雪山彩色斜頂積雪 */
+function roofOver(L, x0, x1, wy, rh) {
+  const {key, P, accent} = L, cx = (x0 + x1) / 2;
+  if (key === 'jn') {
+    const curl = `<path class="ol" d="M${x0 - 6} ${wy}Q${x0 - 16} ${wy} ${x0 - 21} ${wy - 10}Q${x0 - 12} ${wy - 5} ${x0} ${wy - 7}Z" fill="${P.tile}"/>`;
+    return `${curl}<g transform="translate(${2 * cx} 0) scale(-1 1)">${curl}</g><path class="ol" d="M${x0 - 10} ${wy + 1}L${x0 + 4} ${wy - rh}H${x1 - 4}L${x1 + 10} ${wy + 1}Z" fill="${P.tile}"/>`
+      + `<path d="M${x0 + 6} ${wy - 3}l5 ${-rh + 6}M${cx - (x1 - x0) * .15} ${wy - 3}v${-rh + 6}M${cx + (x1 - x0) * .15} ${wy - 3}v${-rh + 6}M${x1 - 6} ${wy - 3}l-5 ${-rh + 6}" stroke="${P.tileLine}" stroke-width="2.2"/>`
+      + R(x0 + 2, wy - rh - 6, x1 - x0 - 4, 7, 3, '#4B525B') + `<path class="ol" d="M${x0 + 2} ${wy - rh - 3}q-6 0-8-8M${x1 - 2} ${wy - rh - 3}q6 0 8-8" fill="none"/>`;
+  }
+  if (key === 'sk') {
+    const pk = wy - rh - 14, l = x0 - 12, r = x1 + 12, base = wy + 4, t = .42;
+    const lx = cx - (cx - l) * t, rx = cx + (r - cx) * t, sy = pk + (base - pk) * t, n = 4, step = (rx - lx) / n;
+    let scallop = '';
+    for (let k = 0; k < n; k++) scallop += `q${(-step / 2).toFixed(1)} 5 ${(-step).toFixed(1)} 0`;
+    return `<path class="ol" d="M${l} ${base}L${cx} ${pk}L${r} ${base}Z" fill="${accent}"/>`
+      + `<path d="M${lx.toFixed(1)} ${sy.toFixed(1)}L${cx} ${pk}L${rx.toFixed(1)} ${sy.toFixed(1)}${scallop}Z" fill="#FFFFFF" stroke="${O}" stroke-width="2.5" stroke-linejoin="round"/>`;
+  }
+  const gable = `<path class="ol" d="M${x0 - 8} ${wy + 1}V${wy - rh * .55}H${x0}V${wy - rh - 10}H${x0 + 9}V${wy + 1}Z" fill="${P.wall}"/>`
+    + R(x0 - 11, wy - rh * .55 - 4, 13, 5, 2, P.tile) + R(x0 - 3, wy - rh - 14, 15, 5, 2, P.tile);
+  return `<path class="ol" d="M${x0 - 6} ${wy + 2}Q${cx} ${wy - 4} ${x1 + 6} ${wy + 2}L${x1 - 4} ${wy - rh}H${x0 + 4}Z" fill="${P.tile}"/>`
+    + `<path d="M${cx - (x1 - x0) * .25} ${wy - 4}v${-rh + 6}M${cx} ${wy - 4}v${-rh + 6}M${cx + (x1 - x0) * .25} ${wy - 4}v${-rh + 6}" stroke="${P.tileLine}" stroke-width="2.4"/>`
+    + `<path class="ol" d="M${x0 + 3} ${wy - rh - 1}H${x1 - 3}" fill="none" style="stroke-width:6"/>${gable}<g transform="translate(${2 * cx} 0) scale(-1 1)">${gable}</g>`;
+}
+
+/** 7 個部位，依屋型畫：地基、牆、木樑、窗、門、屋頂（含塔頂、院牆瓦、閣樓窗）、煙囪 */
+const PIECES = [
+  L => R(L.fx0, -13, L.fx1 - L.fx0, 11, 5, L.P.base) + `<path d="M${L.fx0 + 18} -12v9M${(L.fx0 + L.fx1) / 2} -12v9M${L.fx1 - 18} -12v9" stroke="#8F887D" stroke-width="2"/>`,
+  L => {
+    const {G, P, key, x0, wy} = L, w = 2 * G.hw;
+    let g = '';
+    if (G.yard) g += R(G.yard[0], -29, G.yard[1] - G.yard[0], 18, 3, P.wall) + `<path d="M${G.yard[0] + 14} -11v-12h10v12" fill="#5A4031"/>`;
+    if (G.tower) g += R(G.tower.x - G.tower.hw, -11 - G.tower.h, 2 * G.tower.hw, G.tower.h, 4, P.wall);
+    if (key === 'jn') {
+      const band = G.two ? G.h / 2 : 13;
+      g += `<rect x="${x0}" y="${wy}" width="${w}" height="${G.h + 2}" rx="5" fill="${P.wall}"/><path d="M${x0} ${wy + 5}a5 5 0 0 1 5-5h${w - 10}a5 5 0 0 1 5 5v${band - 5}h${-w}z" fill="${P.shade}"/>`
+        + `<rect class="ol" x="${x0}" y="${wy}" width="${w}" height="${G.h + 2}" rx="5" fill="none"/>`;
+    } else {
+      g += R(x0, wy, w, G.h + 2, 6, P.wall);
+      g += key === 'sk' ? `<path d="M${x0 + 2} ${wy + 10}h${w - 4}M${x0 + 2} ${wy + 20}h${w - 4}M${x0 + 2} ${wy + 30}h${w - 4}" stroke="${P.shade}" stroke-width="2"/>`
+        : `<path d="M${x0 + 2.5} -19h${w - 5}v6h${-(w - 5)}z" fill="${P.shade}"/>`;
+    }
+    return g;
+  },
+  L => {
+    const {G, P, key, x0, x1, wy} = L;
+    let g = R(x0 - 4, wy - 4, x1 - x0 + 8, 7, 3, P.beam);
+    if (key !== 'hui') g += R(x0 - 1, wy, 6, G.h, 2, P.beam) + R(x1 - 5, wy, 6, G.h, 2, P.beam);
+    if (G.two) g += R(x0 - 3, wy + G.h / 2 - 3, x1 - x0 + 6, 6, 2, P.beam)
+      + (key === 'jn' ? `<path d="M${x0 + 8} ${wy + G.h / 2 - 3}v-8M${x0 + 18} ${wy + G.h / 2 - 3}v-8M${x1 - 18} ${wy + G.h / 2 - 3}v-8M${x1 - 8} ${wy + G.h / 2 - 3}v-8M${x0 + 4} ${wy + G.h / 2 - 11}h${x1 - x0 - 8}" stroke="${P.beam}" stroke-width="2.4"/>` : '');
+    if (G.tower) g += R(G.tower.x - G.tower.hw - 3, -14 - G.tower.h, 2 * G.tower.hw + 6, 6, 2, P.beam);
+    return g;
+  },
+  L => windowSpots(L).map(([x, y]) => pane(L, x, y)).join('') + (L.G.tower ? pane(L, L.G.tower.x, -11 - L.G.tower.h * .7) : ''),
+  L => door(L),
+  L => {
+    const {G, P, key, x0, x1, wy} = L;
+    let g = roofOver(L, x0, x1, wy, G.rh);
+    if (G.two && key === 'jn') g += `<path class="ol" d="M${x0 - 8} ${wy + G.h / 2 + 2}L${x0 + 2} ${wy + G.h / 2 - 6}H${x1 - 2}L${x1 + 8} ${wy + G.h / 2 + 2}Z" fill="${P.tile}" style="stroke-width:3"/>`;
+    if (G.attic) {
+      const dy = wy - G.rh * (key === 'sk' ? .75 : .5), dc = G.cx;
+      g += R(dc - 9, dy - 12, 18, 14, 2, P.wall) + pane(L, dc, dy - 5)
+        + (key === 'sk' ? `<path class="ol" d="M${dc - 13} ${dy - 10}L${dc} ${dy - 24}L${dc + 13} ${dy - 10}Z" fill="#FFFFFF"/>`
+          : `<path class="ol" d="M${dc - 14} ${dy - 10}L${dc - 8} ${dy - 19}H${dc + 8}L${dc + 14} ${dy - 10}Z" fill="${P.tile === '#FFFFFF' ? L.accent : P.tile}"/>`);
+    }
+    if (G.yard) g += key === 'sk' ? `<path class="ol" d="M${G.yard[0] - 2} -28q0-6 6-6h${G.yard[1] - G.yard[0] - 8}q6 0 6 6z" fill="#FFFFFF" style="stroke-width:2.5"/>`
+      : R(G.yard[0] - 2, -34, G.yard[1] - G.yard[0] + 4, 6, 2, P.tile === '#FFFFFF' ? L.accent : P.tile);
+    if (G.tower) {
+      const {x, hw, h} = G.tower, ty = -14 - h;
+      g += key === 'sk' ? `<path class="ol" d="M${x - hw - 5} ${ty + 2}L${x} ${ty - 28}L${x + hw + 5} ${ty + 2}Z" fill="${L.accent}"/><path class="ol" d="M${x - 5} ${ty - 16}L${x} ${ty - 28}L${x + 5} ${ty - 16}q-2.5 3-5 0q-2.5 3-5 0Z" fill="#FFFFFF" style="stroke-width:2"/>`
+        : roofOver(L, x - hw, x + hw, ty + 1, 12);
+    }
+    return g;
+  },
+  L => {
+    const x = L.chimX, top = L.chimTop;
+    return R(x - 5, top, 10, L.wy - top, 2, L.key === 'hui' ? '#A8A196' : L.key === 'jn' ? '#B9B1A4' : '#C0674E') + R(x - 7, top - 4, 14, 6, 2, L.key === 'sk' ? '#FFFFFF' : '#3E434C');
+  },
+];
 const LAYERS = [0, 1, 2, 3, 4, 6, 5]; // 煙囪畫在屋頂後面
 
+/** 招牌小物（完工才出現），每種都會改變屋子的輪廓 */
+function prop(L) {
+  const {V, accent, fx0, fx1, roofTop, G, key, sideRight} = L, side = sideRight ? fx1 + 8 : fx0 - 8;
+  switch (PROPS[V.prop]) {
+    case 'banner': {
+      const px = fx0 - 6, top = Math.min(roofTop, -11 - G.h - 10) - 4;
+      return `<path d="M${px} -2V${top}" stroke="${O}" stroke-width="5" stroke-linecap="round"/><path d="M${px} -2V${top}" stroke="#9A6A43" stroke-width="2.5"/>`
+        + `<path class="ol" d="M${px + 2} ${top + 2}h13v30l-6.5-6-6.5 6z" fill="${accent}" style="stroke-width:2.5"/>`;
+    }
+    case 'well': {
+      const wx = fx0 - 10;
+      return `<path d="M${wx - 7} -20V-40M${wx + 7} -20V-40" stroke="${O}" stroke-width="3"/>` + R(wx - 10, -22, 20, 13, 4, '#B5AEA2', 'style="stroke-width:2.5"')
+        + `<path class="ol" d="M${wx - 13} -38L${wx} -50L${wx + 13} -38Z" fill="${accent}" style="stroke-width:2.5"/>`;
+    }
+    case 'tree': {
+      const c = key === 'sk' ? '#F7B9CB' : '#6FB35A';
+      return R(side - 3, -26, 6, 24, 2, '#8A5636', 'style="stroke-width:2.5"') + blob([[side, -42, 12], [side - 9, -32, 8], [side + 9, -32, 8]], c, 2.5);
+    }
+    case 'barrels': return R(side - 11, -26, 12, 22, 5, '#A0703F', 'style="stroke-width:2.5"') + R(side + 1, -20, 12, 16, 5, '#B9834F', 'style="stroke-width:2.5"')
+      + `<path d="M${side - 11} -20h12M${side - 11} -11h12M${side + 1} -14h12" stroke="${accent}" stroke-width="2"/>`;
+    case 'roofSign': {
+      const y = roofTop - 6;
+      return `<path d="M${G.cx - 9} ${y}v8M${G.cx + 9} ${y}v8" stroke="${O}" stroke-width="3"/>` + R(G.cx - 18, y - 13, 36, 14, 3, accent, 'style="stroke-width:2.5"')
+        + `<path d="M${G.cx - 11} ${y - 8}h22M${G.cx - 8} ${y - 4}h16" stroke="#FFFFFF" stroke-width="1.8"/>`;
+    }
+    default: { // 遮陽棚：比牆還寬，從側面看得出來
+      const y = -11 - Math.min(G.h, 40) + 6, a = L.x0 - 8, b = L.x1 + 8;
+      return `<path class="ol" d="M${a + 5} ${y}H${b - 5}L${b} ${y + 11}H${a}Z" fill="${accent}" style="stroke-width:2.5"/>`
+        + `<path d="M${a + 13} ${y}l-2 11M${a + 25} ${y}l-1 11M${b - 25} ${y}l1 11M${b - 13} ${y}l2 11" stroke="#FFFFFF" stroke-width="3"/>`;
+    }
+  }
+}
+
+function deco(L, full) {
+  const {key, x0, x1, wy} = L;
+  let g = prop(L);
+  if (key === 'jn') g += [x0 + 3, x1 - 3].map(x => `<path d="M${x} ${wy + 2}v5" stroke="${O}" stroke-width="1.6"/><ellipse class="ol" cx="${x}" cy="${wy + 13}" rx="5" ry="6" fill="#E0412F" style="stroke-width:2"/>`).join('');
+  if (full && key === 'hui' && PROPS[L.V.prop] !== 'well' && PROPS[L.V.prop] !== 'banner') g += rapeClump(L.fx0 - 4, -2);
+  return g;
+}
+
 const plot = () => `<ellipse cx="0" cy="-7" rx="40" ry="9" fill="var(--plot)" stroke="#A98C62" stroke-width="3" stroke-dasharray="7 6"/><path d="M-4 -8q-1-9-8-11M-4 -8q1-9 8-12" stroke="#5E9A4A" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M26 -8v-18" stroke="${O}" stroke-width="6" stroke-linecap="round"/><path d="M26 -8v-18" stroke="#B9834F" stroke-width="3" stroke-linecap="round"/>${R(16, -35, 20, 12, 3, '#F3E2C4', 'style="stroke-width:2.5"')}`;
-const scafPath = 'M-47 -4V-78M47 -4V-78M-49 -42H49M-49 -70H49';
-const scaffold = () => `<path d="${scafPath}" stroke="${O}" stroke-width="7" stroke-linecap="round" fill="none"/><path d="${scafPath}" stroke="#E0B275" stroke-width="3.6" stroke-linecap="round" fill="none"/>`;
+function scaffold(L) {
+  const a = L.fx0 - 2, b = L.fx1 + 2, top = Math.min(L.wy, L.G.tower ? -11 - L.G.tower.h : 0) - 6, mid = (top - 4) / 2;
+  const d = `M${a} -4V${top}M${b} -4V${top}M${a - 2} ${mid}H${b + 2}M${a - 2} ${top + 6}H${b + 2}`;
+  return `<path d="${d}" stroke="${O}" stroke-width="7" stroke-linecap="round" fill="none"/><path d="${d}" stroke="#E0B275" stroke-width="3.6" stroke-linecap="round" fill="none"/>`;
+}
 
 /**
  * 一間屋子的圖形（不含 <svg>）。parts：已蓋好的建材數 0～7（0＝空地，1～6 有鷹架）。
- * ghost：下一個部位畫成虛影。fresh：剛拿到的部位會掉下來。v：第幾間（雪山村的屋頂顏色跟著變）。
- * full：畫完整裝飾（大圖用）；地圖上的小屋只畫必要的，圖形才不會太多。smokeCls：煙會不會飄
+ * i：村裡第幾間（決定屋型與特色）。ghost：下一個部位畫成虛影。fresh：剛拿到的部位會掉下來。
+ * full：畫完整裝飾（大圖用）。smokeCls：煙會不會飄
  */
-function houseBody(key, parts, {ghost = false, fresh = false, v = 0, full = true, smokeCls = 'smoke'} = {}) {
-  const look = ART[key] ?? ART.hui;
-  let body = `<ellipse cx="0" cy="-4" rx="47" ry="8" fill="#000" opacity=".13"/>`;
+function houseBody(key, parts, {i = 0, ghost = false, fresh = false, full = true, smokeCls = 'smoke'} = {}) {
+  const L = layout(key, i);
+  let body = `<ellipse cx="${(L.fx0 + L.fx1) / 2}" cy="-4" rx="${(L.fx1 - L.fx0) / 2 + 6}" ry="8" fill="#000" opacity=".13"/>`;
   if (parts === 0) body += plot();
-  else if (parts < PARTS.length) body += scaffold();
-  body += LAYERS.map(i => {
-    const state = i < parts ? (fresh && i === parts - 1 ? 'part fresh' : 'part') : ghost && i === parts ? 'ghost' : '';
-    return state && `<g class="${state}" data-part="${PARTS[i]}">${look.parts[i](v)}</g>`;
+  else if (parts < PARTS.length) body += scaffold(L);
+  body += LAYERS.map(k => {
+    const state = k < parts ? (fresh && k === parts - 1 ? 'part fresh' : 'part') : ghost && k === parts ? 'ghost' : '';
+    return state && `<g class="${state}" data-part="${PARTS[k]}">${PIECES[k](L)}</g>`;
   }).join('');
-  if (parts === PARTS.length) body += `<g class="${fresh ? 'deco fresh' : 'deco'}">${smoke(...look.smokeAt, smokeCls)}${look.deco(v, full)}</g>`;
+  if (parts === PARTS.length) {
+    body += `<g class="${fresh ? 'deco fresh' : 'deco'}">${smoke(L.chimX, L.chimTop - 9, smokeCls)}${deco(L, full)}</g>`;
+  }
   return body;
 }
-const houseAt = (key, parts, x, y, s, v = 0) =>
-  `<g transform="translate(${x} ${y}) scale(${s})">${houseBody(key, parts, {full: false, smokeCls: 'smk', v})}</g>`;
+const houseAt = (key, parts, x, y, s, i = 0) =>
+  `<g transform="translate(${x} ${y}) scale(${s})">${houseBody(key, parts, {full: false, smokeCls: 'smk', i})}</g>`;
 
-/** 單獨一間屋子的 SVG（慶祝畫面用）。key：'hui'｜'jn'｜'sk' */
-export function houseSvg(key, parts, {ghost = false, fresh = false, v = 0} = {}) {
-  const shine = fresh && parts === PARTS.length ? sparks(0, -60, 1.3) : '';
-  return svg('-60 -112 120 118', houseBody(key, parts, {ghost, fresh, v}) + shine, 'house');
+const HOUSE_BOX = '-86 -148 172 154';
+/** 單獨一間屋子的 SVG（慶祝畫面、總表用）。key：'hui'｜'jn'｜'sk'；i：村裡第幾間 */
+export function houseSvg(key, parts, {i = 0, ghost = false, fresh = false} = {}) {
+  const shine = fresh && parts === PARTS.length ? sparks(0, -70, 1.3) : '';
+  return svg(HOUSE_BOX, houseBody(key, parts, {i, ghost, fresh}) + shine, 'house');
 }
 
 // ---------- 7 個建材圖示 ----------
@@ -153,9 +290,10 @@ export const stampSvg = () => svg('0 0 64 64', `
     <path d="M26 39q6 6 12 0M30 17q6-5 6 1" stroke-width="3"/>
   </g><circle cx="24" cy="30" r="3.2" fill="#C4453A"/><circle cx="40" cy="30" r="3.2" fill="#C4453A"/>`, 'stamp');
 
-/** 工地卡的大圖：寶寶工人＋施工中的屋子（下一個部位是虛影） */
-export function siteSvg(key, parts, v = 0) {
-  return svg('-112 -104 224 112', houseBody(key, parts, {ghost: true, v}) + place(workerSvg(), -112, -70, 54, 68, 'site-worker'), 'site-art');
+/** 工地卡的大圖：寶寶工人＋施工中的屋子（下一個部位是虛影）。i：村裡第幾間 */
+export function siteSvg(key, parts, i = 0) {
+  const L = layout(key, i), top = Math.floor(Math.min(L.roofTop - 26, L.chimTop - 30, L.G.tower ? -45 - L.G.tower.h : 0, -86));
+  return svg(`-150 ${top} 270 ${6 - top}`, houseBody(key, parts, {ghost: true, i}) + place(workerSvg(), -150, -72, 56, 70, 'site-worker'), 'site-art');
 }
 
 // ---------- 特別建築 ----------
@@ -185,24 +323,22 @@ export const specialSvg = index => svg('0 0 120 116', SPECIALS[index % SPECIALS.
 
 // ---------- 浮島地圖（寬 390） ----------
 
-/** 小島上的迷你屋：每間只有 4～5 個圖形。mist＝霧裡的剪影（只用淡色，不模糊） */
-function miniHouse(key, x, y, s, v, mist) {
-  const line = mist ? 'var(--mist-line)' : O, sw = mist ? 5 : 8;
-  const c = mist
-    ? {wall: 'var(--mist-house)', roof: 'var(--mist-roof)', wood: 'var(--mist-roof)', door: 'var(--mist-roof)', snow: 'var(--mist-house)', dot: 'var(--mist-roof)'}
-    : {wall: key === 'sk' ? '#F6E7CF' : '#FBF8F1', roof: key === 'sk' ? SKC[v % 6] : key === 'jn' ? '#5E6670' : '#3E434C', wood: '#A0703F', door: '#7A4A2C', snow: '#FFFFFF', dot: '#E0412F'};
-  const st = `stroke="${line}" stroke-width="${sw}" stroke-linejoin="round"`;
-  let b;
-  if (key === 'hui') {
-    b = `<path d="M-34 0V-46H34V0Z" fill="${c.wall}" ${st}/><path d="M-42 -44L-30 -62H30L42 -44Z" fill="${c.roof}" ${st}/>`
-      + `<path d="M-46 -46V-74H-30V-46ZM46 -46V-74H30V-46Z" fill="${c.wall}" ${st}/><path d="M-10 0V-22H10V0Z" fill="${c.roof}"/>`;
-  } else if (key === 'jn') {
-    b = `<path d="M-34 0V-48H34V0Z" fill="${c.wall}" ${st}/><path d="M-34 -48H34V-28H-34Z" fill="${c.wood}"/>`
-      + `<path d="M-50 -44Q-40 -48 -30 -68H30Q40 -48 50 -44Z" fill="${c.roof}" ${st}/><circle cx="-24" cy="-20" r="7" fill="${c.dot}"/><path d="M-9 0V-20H9V0Z" fill="${c.door}"/>`;
-  } else {
-    b = `<path d="M-30 0V-44H30V0Z" fill="${c.wall}" ${st}/><path d="M-44 -40L0 -84L44 -40Z" fill="${c.roof}" ${st}/>`
-      + `<path d="M-20 -64L0 -84L20 -64Q10 -58 0 -64Q-10 -58 -20 -64Z" fill="${c.snow}"/><path d="M-8 0V-20H8V0Z" fill="${c.door}"/>`;
-  }
+/** 小島上的迷你屋：每間只有 4～6 個圖形，屋型（寬窄、高低、塔樓、院子）跟大圖一樣。mist＝霧裡的剪影（只用淡色，不模糊） */
+function miniHouse(key, x, y, s, i, mist) {
+  const {G, P, accent, x0, x1, wy} = layout(key, i);
+  const line = mist ? 'var(--mist-line)' : O, st = `stroke="${line}" stroke-width="${mist ? 5 : 8}" stroke-linejoin="round"`;
+  const wall = mist ? 'var(--mist-house)' : P.wall;
+  const roof = mist ? 'var(--mist-roof)' : key === 'sk' ? accent : P.tile;
+  const box = (a, b, top) => `<path d="M${a} -2V${top}H${b}V-2Z" fill="${wall}" ${st}/>`;
+  const cap = (a, b, top, rh) => key === 'sk'
+    ? `<path d="M${a - 10} ${top + 3}L${(a + b) / 2} ${top - rh - 12}L${b + 10} ${top + 3}Z" fill="${roof}" ${st}/>`
+    : `<path d="M${a - 9} ${top + 2}${key === 'jn' ? `Q${a - 4} ${top - 2} ${a + 4}` : `L${a + 4}`} ${top - rh}H${b - 4}${key === 'jn' ? `Q${b + 4} ${top - 2}` : 'L'} ${b + 9} ${top + 2}Z" fill="${roof}" ${st}/>`;
+  let b = '';
+  if (G.yard) b += box(G.yard[0], G.yard[1], -28);
+  if (G.tower) b += box(G.tower.x - G.tower.hw, G.tower.x + G.tower.hw, -11 - G.tower.h) + cap(G.tower.x - G.tower.hw, G.tower.x + G.tower.hw, -11 - G.tower.h, 10);
+  b += box(x0, x1, wy) + cap(x0, x1, wy, G.rh + (G.attic ? 8 : 0));
+  b += `<path d="M${G.cx - 8} -2V-24H${G.cx + 8}V-2Z" fill="${mist ? 'var(--mist-roof)' : key === 'sk' ? accent : P.door}"/>`;
+  if (!mist && key === 'jn') b += `<circle cx="${x0 + 6}" cy="${wy + 14}" r="6" fill="#E0412F"/>`;
   return `<g transform="translate(${x} ${y}) scale(${s})">${b}</g>`;
 }
 
@@ -243,13 +379,16 @@ function bubble(x, y, text) {
 
 const rope = d => `<path d="${d}" fill="none" stroke="${O}" stroke-width="5"/><path d="${d}" fill="none" stroke="#C99A62" stroke-width="2.5" stroke-dasharray="7 5"/>`;
 
-const COLS = 6, ROW = 46, CANAL = 26;
-const rowY = (key, top, r) => top + 60 + r * ROW + (key === 'jn' && r >= 3 ? CANAL : 0);
+// 大島：一排 4 間、屋子放大；江南在中間有一條運河
+const COLS = 4, ROW = 92, CANAL = 30, SCALE = .46, FIRST = 84;
+const canalAfter = size => Math.ceil(Math.ceil(size / COLS) / 2) - 1;
+const rowY = (key, size, top, r) => top + FIRST + r * ROW + (key === 'jn' && r > canalAfter(size) ? CANAL : 0);
+const colX = c => 78 + c * 78;
 
-/** 大浮島：目前在蓋的村子。T＝草地頂端的 y；回傳 [圖形, 草地底的 y] */
+/** 大浮島：目前在蓋的村子。T＝草地頂端的 y；回傳 [圖形, 草地底的 y, 可以點的屋子位置] */
 function mainIsland(island, T) {
   const {key, size, housesDone, partsDone, name} = island;
-  const B = rowY(key, T, Math.ceil(size / COLS) - 1) + 40;
+  const B = rowY(key, size, T, Math.ceil(size / COLS) - 1) + 40;
   const d = B - 404; // 跟提案稿（島底 404）的位移
   let g = '';
   if (key === 'sk') g += mountains([[96, T - 52, 62, T + 40], [190, T - 66, 70, T + 40], [292, T - 48, 64, T + 40]]);
@@ -264,21 +403,23 @@ function mainIsland(island, T) {
   // 各村的招牌風景
   if (key === 'hui') g += rapeClump(36, B - 6) + rapeClump(354, B - 6) + rapeClump(195, B - 4);
   if (key === 'jn') {
-    const wy = rowY(key, T, 2) + 14;
-    g += `<path d="M25 ${wy}H365V${wy + CANAL - 4}H25Z" fill="var(--water)" stroke="${O}" stroke-width="2.5"/>`
+    const wy = rowY(key, size, T, canalAfter(size)) + 10;
+    g += `<path d="M25 ${wy}H365V${wy + CANAL - 8}H25Z" fill="var(--water)" stroke="${O}" stroke-width="2.5"/>`
       + `<path d="M50 ${wy + 11}q8-5 16 0t16 0M170 ${wy + 9}q8-5 16 0t16 0" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" opacity=".8"/>`
-      + archBridge(286, wy + CANAL - 4, 46) + lanterns(30, wy - 6, 120, wy + 6, 220, wy - 6, 6);
+      + archBridge(117, wy + CANAL - 8, 40) + archBridge(273, wy + CANAL - 8, 40);
   }
   if (key === 'sk') g += sakura(40, B - 4, .6) + sakura(350, B - 4, .6) + sakura(196, B - 2, .45);
-  // 屋子：完工、施工中、空地
+  // 屋子：完工、施工中、空地。一排一排由上往下畫，前排會蓋住後排
   let marker = '';
+  const spots = [];
   for (let i = 0; i < size; i++) {
-    const x = 64 + (i % COLS) * 52, y = rowY(key, T, Math.floor(i / COLS));
-    if (i < housesDone) g += houseAt(key, PARTS.length, x, y, .38, i);
+    const x = colX(i % COLS), y = rowY(key, size, T, Math.floor(i / COLS));
+    if (i < housesDone) { g += houseAt(key, PARTS.length, x, y, SCALE, i); spots.push({i, x, y}); }
     else if (i === housesDone) {
-      g += `<ellipse class="pulse" cx="${x}" cy="${y - 3}" rx="24" ry="7" fill="none" stroke="#F2A93B" stroke-width="3"/>` + houseAt(key, partsDone, x, y, .38, i);
-      marker = `<g class="bob">${place(workerSvg(), x + 2, y - 38, 29, 36)}</g>` + bubble(x, y - 38, `第${i + 1}間 ${partsDone}/7`);
-    } else g += houseAt(key, 0, x, y, .38);
+      g += `<ellipse class="pulse" cx="${x}" cy="${y - 3}" rx="30" ry="8" fill="none" stroke="#F2A93B" stroke-width="3"/>` + houseAt(key, partsDone, x, y, SCALE, i);
+      marker = `<g class="bob">${place(workerSvg(), x + 18, y - 44, 34, 42)}</g>` + bubble(x, y - 50, `第${i + 1}間 ${partsDone}/7`);
+      spots.push({i, x, y, now: true});
+    } else g += houseAt(key, 0, x, y, SCALE);
   }
   g += marker;
   // 旗子：村名＋進度
@@ -286,7 +427,7 @@ function mainIsland(island, T) {
   g += `<g transform="translate(30 ${T - 50})"><path d="M6 0v44" stroke="${O}" stroke-width="5" stroke-linecap="round"/><path d="M6 0v44" stroke="#9A6A43" stroke-width="2.5"/>`
     + `<path d="M8 2h${fw}l-10 12 10 12H8z" fill="#F2A93B" stroke="${O}" stroke-width="2.8" stroke-linejoin="round"/>`
     + `<text x="${8 + (fw - 10) / 2}" y="19" text-anchor="middle" font-size="13" font-weight="900" fill="${O}">${label}</text></g>`;
-  return [g, B];
+  return [g, B, spots];
 }
 
 const SMALL_W = 182;
@@ -301,9 +442,9 @@ function smallIslandBody({key, size}, ox, oy, mist) {
     + `<path d="M${ox} ${oy + 124}V${oy + 134}Q${ox + 4} ${oy + 146} ${ox + 46} ${oy + 148}H${ox + 136}Q${ox + 178} ${oy + 146} ${ox + 182} ${oy + 134}V${oy + 124}Z" fill="${mist ? 'var(--mist-rock)' : 'var(--rim)'}" stroke="${line}" stroke-width="3"/>`
     + `<path d="M${ox} ${oy + 34}Q${ox + 4} ${oy + 4} ${ox + 56} ${oy}H${ox + 126}Q${ox + 178} ${oy + 4} ${ox + 182} ${oy + 34}V${oy + 124}Q${ox + 178} ${oy + 140} ${ox + 136} ${oy + 142}H${ox + 46}Q${ox + 4} ${oy + 140} ${ox} ${oy + 124}Z" fill="${mist ? 'var(--mist-grass)' : `var(--grass-${key})`}" stroke="${line}" stroke-width="3.2"/>`;
   if (key === 'jn') g += `<path d="M${ox + 2} ${oy + 64}H${ox + 180}V${oy + 76}H${ox + 2}Z" fill="${mist ? 'var(--mist-roof)' : 'var(--water)'}"/>`;
-  const rows = Math.ceil(size / COLS), gap = rows > 4 ? 16 : 22;
+  const rows = Math.ceil(size / 6), gap = rows > 4 ? 16 : 22;
   for (let i = 0; i < size; i++) {
-    const r = Math.floor(i / COLS), c = i % COLS;
+    const r = Math.floor(i / 6), c = i % 6;
     const y = oy + 30 + r * gap + (key === 'jn' && r >= 3 ? 14 : 0);
     g += miniHouse(key, ox + 24 + c * 27 + (r % 2 ? 6 : 0), y, .19, i, mist);
   }
@@ -330,12 +471,13 @@ const STARS = [[24, 20], [70, 44], [118, 14], [196, 28], [238, 54], [300, 62], [
 /**
  * 整張浮島地圖。list＝city.js 的 islands(count)。
  * 前三村：大島＝施工中，另兩座是完工或霧裡的小島；三村都完工後，小島固定是前三村，大島是第 4 座以後。
+ * 回傳 {markup, width, height, spots}；spots＝大島上完工與施工中屋子的位置（給畫面放「點一下看名字」的按鈕）
  */
-export function skyMapSvg(list) {
+export function skyMap(list) {
   const cur = list.find(i => i.status === 'now');
   const small = cur.village <= 3 ? list.slice(0, 3).filter(i => i !== cur) : list.slice(0, 3);
   const extra = cur.village - 1 - 3; // 前三村以外、已完工的浮島
-  const [main, B] = mainIsland(cur, 166);
+  const [main, B, spots] = mainIsland(cur, MAP_TOP);
   const S0 = B + 172, step = small.length > 2 ? 225 : 200; // 三座小島時拉開一點，雪山才不會疊到上一座的標籤
   const hint = village => `蓋完${villageLook(village - 1).name} ${list[village - 2].size} 間就解鎖`;
   let art = '', ropes = '';
@@ -352,9 +494,13 @@ export function skyMapSvg(list) {
   }
   const decor = `<defs><linearGradient id="fall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#BFE6F2"/><stop offset="1" stop-color="#BFE6F2" stop-opacity="0"/></linearGradient></defs>`
     + `<g fill="var(--star)">${STARS.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.6"/>`).join('')}</g>`
-    + cloud(300, 112, 1.1) + cloud(-10, 132, .9) + cloud(320, S0 - 40, .9) + cloud(14, H - 76, 1) + cloud(170, H - 44, .8);
-  return svg(`0 0 390 ${H}`, decor + ropes + art + main + more, 'sky-map');
+    + cloud(300, MAP_TOP - 40, 1.1) + cloud(-10, MAP_TOP - 20, .9) + cloud(320, S0 - 40, .9) + cloud(14, H - 76, 1) + cloud(170, H - 44, .8);
+  return {markup: svg(`0 0 390 ${H}`, decor + ropes + art + main + more, 'sky-map'), width: 390, height: H, spots};
 }
+export const skyMapSvg = list => skyMap(list).markup;
+/** 地圖上一間屋子的可點範圍（SVG 座標） */
+export const SPOT = {w: 78, h: 84, up: 72};
+const MAP_TOP = 200; // 大島草地頂端；上面留給總覽（320px 時總覽會折成好幾行）
 
 /** 完工慶祝用：一座完工的小浮島（含底下的岩石） */
 export const islandSvg = island => svg('-6 -56 194 306', smallIslandBody(island, 0, 0, false), 'island-art');

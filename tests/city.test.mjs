@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {taipeiDate, award, cityState, PARTS, VILLAGES, MAIN_HOUSES, villageLook, villageTitle,
-  housesBefore, overview, islands} from '../assets/city.js';
+  housesBefore, overview, islands, houseName, villageSizeOf} from '../assets/city.js';
 
 // pick = s => [s.village, s.villageSize, s.housesDone, s.partsDone, s.nextPart]
 const pick = s => [s.village, s.villageSize, s.housesDone, s.partsDone, s.nextPart];
@@ -80,4 +80,18 @@ test('蓋很久也不會壞：第 30 村還算得出來', () => {
   assert.deepEqual([s.village, s.housesDone, s.partsDone], [30, 5, 3]);
   assert.equal(overview(n).done, 24 + 36 * 28 + 5);
   assert.equal(islands(n).length, 30);
+});
+
+test('每間屋子都有名字：同一村不重複、數量剛好', () => {
+  for (const village of [1, 2, 3, 4, 5, 6]) {
+    const names = Array.from({length: villageSizeOf(village)}, (_, i) => houseName(village, i));
+    assert.equal(new Set(names).size, villageSizeOf(village), `第 ${village} 村`);
+    assert.ok(names.every(n => typeof n === 'string' && n.length >= 2 && n.length <= 5), `第 ${village} 村`);
+  }
+  assert.deepEqual(VILLAGES.map(v => v.names.length), [36, 36, 36]);
+  assert.equal(houseName(1, 0), '茶行');
+  assert.equal(houseName(4, 0), '茶行');   // 第 4 座島起循環
+  // 前三村 96 間的名字也彼此不重複
+  const all = [1, 2, 3].flatMap(v => Array.from({length: villageSizeOf(v)}, (_, i) => houseName(v, i)));
+  assert.equal(new Set(all).size, 96);
 });

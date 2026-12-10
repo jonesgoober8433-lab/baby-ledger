@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {cityState, islands, PARTS} from '../assets/city.js';
 import {celebrationKind, hudText, siteText} from '../assets/city-view.js';
-import {houseSvg, skyMapSvg} from '../assets/art.js';
+import {houseSvg, skyMapSvg, skyMap, houseVariant, SHAPES} from '../assets/art.js';
 
 test('拿到建材後放哪一種慶祝', () => {
   const kind = n => celebrationKind(cityState(n));
@@ -13,7 +13,7 @@ test('拿到建材後放哪一種慶祝', () => {
 test('屋子一件一件長出來（三種村莊風格都一樣）', () => {
   const drawn = svg => PARTS.filter(p => svg.includes(`class="part" data-part="${p}"`));
   for (const key of ['hui', 'jn', 'sk']) {
-    for (let n = 0; n <= 7; n++) assert.deepEqual(drawn(houseSvg(key, n)).sort(), PARTS.slice(0, n).sort(), `${key} ${n}`);
+    for (let n = 0; n <= 7; n++) assert.deepEqual(drawn(houseSvg(key, n, {i: 7})).sort(), PARTS.slice(0, n).sort(), `${key} ${n}`);
     assert.match(houseSvg(key, 3, {ghost: true}), /class="ghost" data-part="窗戶"/);
     assert.match(houseSvg(key, 3, {fresh: true}), /class="part fresh" data-part="木樑"/);
   }
@@ -58,15 +58,38 @@ test('手機效能：地圖不用 filter，圖形數有上限', () => {
 });
 
 test('總覽文字照實際', () => {
-  assert.deepEqual(hudText(67), {line: ['完工 9 / 96 間', '・村莊 1 / 3'], sub: '下面還有 2 座浮島在霧裡'});
-  assert.deepEqual(hudText(168), {line: ['完工 24 / 96 間', '・村莊 2 / 3'], sub: '下面還有 1 座浮島在霧裡'});
-  assert.deepEqual(hudText(420), {line: ['完工 60 / 96 間', '・村莊 3 / 3'], sub: '最後一座浮島，加油！'});
-  assert.deepEqual(hudText(672), {line: ['完工 96 / 132 間', '・第 4 座浮島'], sub: '三座村莊都完工了，繼續蓋新浮島'});
-  assert.deepEqual(hudText(700), {line: ['完工 100 / 132 間', '・第 4 座浮島'], sub: '三座村莊都完工了，繼續蓋新浮島'});
+  assert.deepEqual(hudText(67), {line: ['完工 9 / 96 間・', '村莊 1 / 3'], sub: ['下面還有 2 座浮島', '在霧裡']});
+  assert.deepEqual(hudText(168), {line: ['完工 24 / 96 間・', '村莊 2 / 3'], sub: ['下面還有 1 座浮島', '在霧裡']});
+  assert.deepEqual(hudText(420), {line: ['完工 60 / 96 間・', '村莊 3 / 3'], sub: ['最後一座浮島，', '加油！']});
+  assert.deepEqual(hudText(672), {line: ['完工 96 / 132 間・', '第 4 座浮島'], sub: ['三座村莊都完工了，', '繼續蓋新浮島']});
+  assert.deepEqual(hudText(700), {line: ['完工 100 / 132 間・', '第 4 座浮島'], sub: ['三座村莊都完工了，', '繼續蓋新浮島']});
 });
 
 test('工地卡文字', () => {
-  assert.deepEqual(siteText(cityState(67)), {head: ['第 1 村・徽派山村', '・第 10 間　4／7'], next: ['下一塊是「大門」，', '再記 3 天就完工']});
-  assert.deepEqual(siteText(cityState(168)), {head: ['第 2 村・江南水鄉', '・第 1 間　0／7'], next: ['下一塊是「地基」，', '再記 7 天就完工']});
+  assert.deepEqual(siteText(cityState(67)), {name: '油坊', head: ['第 1 村・徽派山村', '・第 10 間　4／7'], next: ['下一塊是「大門」，', '再記 3 天就完工']});
+  assert.deepEqual(siteText(cityState(168)), {name: '酒樓', head: ['第 2 村・江南水鄉', '・第 1 間　0／7'], next: ['下一塊是「地基」，', '再記 7 天就完工']});
   assert.deepEqual(siteText(cityState(174)).next, ['下一塊是「煙囪」，', '再記 1 天就完工']);
+});
+
+test('每一間都不一樣：同村每個序號的外觀 SVG 都不同，屋型 × 招牌小物不重複', () => {
+  for (const [key, size] of [['hui', 24], ['jn', 36], ['sk', 36], ['hui', 36]]) {
+    const looks = Array.from({length: size}, (_, i) => houseSvg(key, 7, {i}));
+    assert.equal(new Set(looks).size, size, key);
+    const pairs = Array.from({length: size}, (_, i) => { const v = houseVariant(i); return `${v.shape}-${v.prop}`; });
+    assert.equal(new Set(pairs).size, size, `${key} 輪廓組合`);
+  }
+  assert.equal(SHAPES.length, 6);
+  // 每個屋型蓋到一半的樣子也不同（7 個建材照屋型長出來）
+  for (let parts = 1; parts <= 6; parts++) {
+    assert.equal(new Set(SHAPES.map((_, i) => houseSvg('jn', parts, {i}))).size, 6, `${parts} 個建材`);
+  }
+});
+
+test('地圖上可以點的屋子：完工的＋施工中那間', () => {
+  assert.deepEqual(skyMap(islands(67)).spots.map(s => s.i), [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
+  assert.equal(skyMap(islands(67)).spots.at(-1).now, true);
+  assert.equal(skyMap(islands(168)).spots.length, 1);
+  const {spots, width, height} = skyMap(islands(419));
+  assert.equal(spots.length, 36);
+  assert.ok(spots.every(s => s.x - 39 >= 0 && s.x + 39 <= width && s.y < height));
 });
