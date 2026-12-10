@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {cityState, islands, PARTS} from '../assets/city.js';
 import {celebrationKind, hudText, siteText} from '../assets/city-view.js';
-import {houseSvg, skyMapSvg, skyMap, houseVariant, SHAPES} from '../assets/art.js';
+import {houseSvg, skyMapSvg, skyMap, villageMap, houseVariant, SHAPES} from '../assets/art.js';
 
 test('拿到建材後放哪一種慶祝', () => {
   const kind = n => celebrationKind(cityState(n));
@@ -94,17 +94,30 @@ test('地圖上可以點的屋子：完工的＋施工中那間', () => {
   assert.ok(spots.every(s => s.x - 39 >= 0 && s.x + 39 <= width && s.y < height));
 });
 
-test('每 4 間送的裝飾會擺在目前這座島上', () => {
-  const decors = n => count(map(n), 'map-decor');
-  assert.equal(decors(7 * 3), 0);
-  assert.equal(decors(7 * 4), 1);
-  assert.equal(decors(7 * 23), 5);
-  assert.equal(decors(168), 0);            // 新村子重新擺
-  assert.equal(decors(168 + 7 * 35), 8);   // 第 25～59 間之間拿到第 7～14 個
+test('每 4 間多一樣風景，先有河；新村子重新蓋', () => {
+  const features = n => count(map(n), 'data-feature=');
+  assert.equal(features(7 * 3), 0);
+  assert.equal(features(7 * 4), 1);
+  assert.ok(map(7 * 4).includes('data-feature="小河"'));
+  assert.equal(features(7 * 23), 5);
+  assert.equal(features(168), 0);
+  assert.equal(features(168 + 7 * 35), 8);
 });
 
-test('蓋滿的小島上也看得到裝飾', () => {
-  assert.equal(count(map(0), 'mini-decor'), 0);
-  assert.equal(count(map(168), 'mini-decor'), 6);
-  assert.equal(count(map(420), 'mini-decor'), 15);
+test('完工的村子可以點進去，裡面是全套風景', () => {
+  const {doors} = skyMap(islands(420));
+  assert.deepEqual(doors.map(d => d.island.village), [1, 2]);
+  assert.equal(skyMap(islands(0)).doors.length, 0);
+  for (const {island} of doors) {
+    const view = villageMap(island);
+    assert.equal(count(view.markup, 'data-feature='), 8);
+    assert.equal(view.spots.length, island.size);
+  }
+});
+
+test('剛拿到的風景才有動畫和種樹的小人', () => {
+  const fresh = skyMap(islands(7 * 8), {fresh: 1}).markup;
+  assert.ok(fresh.includes('class="pop"') && fresh.includes('class="planter"'));
+  assert.ok(!map(7 * 8).includes('class="planter"'));
+  assert.ok(skyMap(islands(7 * 4), {fresh: 0}).markup.includes('class="pour"'));
 });

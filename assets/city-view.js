@@ -1,7 +1,7 @@
 // 我的城市：天空浮島地圖（施工中的大島＋完工／霧裡的小島）、今天的工地、城市裝飾，以及拿到建材時的蓋章畫面。
-import {cityState, islands, overview, housesBefore, villageLook, villageTitle, villageSizeOf, houseName, PARTS} from './city.js';
+import {cityState, islands, overview, housesBefore, villageLook, villageTitle, villageSizeOf, houseName, sceneCount, PARTS} from './city.js';
 import {h, phrases} from './dom.js';
-import {houseSvg, partSvg, decorSvg, workerSvg, stampSvg, siteSvg, skyMap, SPOT, islandSvg, ringSvg, DECORS} from './art.js';
+import {houseSvg, partSvg, decorSvg, workerSvg, stampSvg, siteSvg, skyMap, SPOT, islandSvg, ringSvg, villageMap, DECORS} from './art.js';
 
 const PER_HOUSE = PARTS.length;
 
@@ -63,7 +63,29 @@ function houseButtons(map, spots, village, partsDone) {
   return {nodes: [...buttons, tip], hide};
 }
 
-function skyMapSection(count) {
+/** 打開一座完工村子的大圖；點房子一樣可以看名字 */
+function openVillage(island) {
+  const map = villageMap(island);
+  const spots = houseButtons(map, map.spots, island.village, 0);
+  const box = h('div', {class: 'map-box'}, art(map.markup, 'map-art'), ...spots.nodes);
+  box.addEventListener('click', spots.hide);
+  const close = h('button', {type: 'button', class: 'btn'}, '✕ 關閉');
+  const title = villageTitle(island.village);
+  const overlay = h('div', {class: 'viewer', role: 'dialog', 'aria-modal': 'true', 'aria-label': title},
+    h('div', {class: 'viewer-head'}, h('h2', null, title), close), h('section', {class: 'sky'}, box));
+  const onKey = event => { if (event.key === 'Escape') done(); };
+  const done = () => { document.removeEventListener('keydown', onKey); removeEventListener('hashchange', done); overlay.remove(); };
+  close.addEventListener('click', done);
+  document.addEventListener('keydown', onKey);
+  addEventListener('hashchange', done);
+  document.body.append(overlay);
+  close.focus({preventScroll: true});
+}
+
+/** 蓋滿的村子（不管在地圖上或清單裡）都從這裡點進去 */
+const doneIsland = village => ({village, size: villageSizeOf(village), housesDone: villageSizeOf(village), partsDone: 0, status: 'done', ...villageLook(village)});
+
+function skyMapSection(count, fresh) {
   const list = islands(count);
   const {line, sub} = hudText(count);
   const now = list.find(i => i.status === 'now');
@@ -71,10 +93,17 @@ function skyMapSection(count) {
     : i.status === 'now' ? `第 ${i.village} 村・${i.name}：完工 ${i.housesDone}／${i.size} 間，第 ${i.housesDone + 1} 間蓋到 ${i.partsDone}／${PER_HOUSE}`
       : `第 ${i.village} 村・${i.name}：還在霧裡，沒解鎖`);
   const {done, goal} = overview(count);
-  const map = skyMap(list);
+  const map = skyMap(list, {fresh});
+  const pct = (v, total) => `${(v / total * 100).toFixed(3)}%`;
+  const doors = map.doors.map(({island, x, y, w, h: tall}) => {
+    const door = h('button', {type: 'button', class: 'house-spot', 'aria-label': `打開${villageTitle(island.village)}`,
+      style: `left:${pct(x, map.width)};top:${pct(y, map.height)};width:${pct(w, map.width)};height:${pct(tall, map.height)}`});
+    door.addEventListener('click', () => openVillage(island));
+    return door;
+  });
   const spots = houseButtons(map, map.spots, now.village, now.partsDone);
   const box = h('div', {class: 'map-box', role: 'group', 'aria-label': `浮島地圖。${said.join('。')}。點屋子可以看名字`},
-    art(map.markup, 'map-art'), ...spots.nodes);
+    art(map.markup, 'map-art'), ...spots.nodes, ...doors);
   box.addEventListener('click', spots.hide);
   box.addEventListener('keydown', event => { if (event.key === 'Escape') spots.hide(); });
   return h('section', {class: 'sky'},
@@ -103,18 +132,18 @@ function building(state) {
     h('p', {class: 'note'}, ...phrases('每天記一筆，', '寶寶就蓋 1 個章')));
 }
 
-function decors(count, totalHouses) {
-  const kinds = DECORS.map(({name}, i) => {
-    const owned = Math.ceil((count - i) / DECORS.length); // 依序輪流拿到
-    return h('li', {class: owned > 0 ? 'special' : 'special locked'},
-      art(decorSvg(i), 'plot-art'),
-      h('span', null, owned > 0 ? name : '？？？'),
-      h('small', null, owned > 0 ? `${owned} 個` : '未解鎖'));
-  });
+function decors({village, housesDone}, totalHouses) {
+  // 之前蓋滿的村子都是全套，加上目前這村拿到的
+  const now = sceneCount(village, housesDone), owned = i => village - 1 + (i < now ? 1 : 0);
+  const total = DECORS.reduce((sum, _, i) => sum + owned(i), 0);
+  const kinds = DECORS.map(({name}, i) => h('li', {class: owned(i) ? 'special' : 'special locked'},
+    art(decorSvg(i), 'plot-art'),
+    h('span', null, owned(i) ? name : '？？？'),
+    h('small', null, owned(i) ? `${owned(i)} 處` : '未解鎖')));
   const left = 4 - totalHouses % 4;
   return h('section', {class: 'card'},
     h('h2', null, '城市裝飾'),
-    h('p', {class: 'note'}, ...phrases(count ? `已有 ${count} 個，` : '', `再蓋 ${left} 間屋子`, '就送 1 個')),
+    h('p', {class: 'note'}, ...phrases(total ? `已有 ${total} 樣，` : '', `再蓋 ${left} 間屋子`, '就多 1 樣風景')),
     h('ul', {class: 'specials'}, kinds));
 }
 
@@ -124,22 +153,37 @@ function moreVillages(current) {
   return list(Array.from({length: current - 4}, (_, i) => current - 1 - i));
   function list(villages) {
     return h('section', {class: 'card'}, h('h2', null, '完工的村子'),
-      h('ul', {class: 'past'}, villages.map(v => h('li', null,
-        h('strong', null, villageTitle(v)), h('small', null, `${villageSizeOf(v)} 間全部完工`)))));
+      h('ul', {class: 'past'}, villages.map(v => {
+        const open = h('button', {type: 'button', class: 'btn'}, '進去看');
+        open.addEventListener('click', () => openVillage(doneIsland(v)));
+        return h('li', null, h('strong', null, villageTitle(v)), open);
+      })));
   }
 }
 
-/** count＝目前累積的建材數 */
-export function renderCity(el, count) {
+/** 這支手機上次看到幾樣風景；比上次多就回傳新那樣的序號（播一次動畫），否則 null */
+export function takeFresh(owner, count) {
+  const {village, housesDone} = cityState(count);
+  const n = sceneCount(village, housesDone), key = `ledger-scene:${owner}`, now = `${village}:${n}`;
+  try {
+    const [v, seen] = (localStorage.getItem(key) ?? `${village}:0`).split(':').map(Number);
+    localStorage.setItem(key, now);
+    return n > (v === village ? seen : 0) ? n - 1 : null;
+  } catch { return null; }
+}
+
+/** count＝目前累積的建材數；fresh＝剛拿到的風景序號（有的話捲過去播動畫） */
+export function renderCity(el, count, {fresh = null} = {}) {
   const state = cityState(count);
   const total = housesBefore(state.village) + state.housesDone;
   el.replaceChildren(...[
     h('h1', null, '我的城市'),
-    skyMapSection(count),
+    skyMapSection(count, fresh),
     building(state),
-    decors(state.decors, total),
+    decors(state, total),
     moreVillages(state.village),
   ].filter(Boolean));
+  if (fresh !== null) setTimeout(() => el.querySelector('.focus-spot')?.scrollIntoView({block: 'center', behavior: 'smooth'}), 60);
 }
 
 // ---------- 蓋章慶祝 ----------
@@ -151,7 +195,7 @@ export function celebrate(kind, state) {
   closeParty?.();
   const total = housesBefore(state.village) + state.housesDone; // 完工棟數
   const finished = kind !== 'part';
-  const gift = finished && total % 4 === 0 && DECORS[(state.decors - 1) % DECORS.length];
+  const gift = kind === 'house' && total % 4 === 0 && DECORS[sceneCount(state.village, state.housesDone) - 1];
   const look = villageLook(state.village);
   const doneVillage = state.village - 1;
 
@@ -179,8 +223,8 @@ export function celebrate(kind, state) {
       stage, art(workerSvg(), 'party-worker'), art(stampSvg(), 'party-stamp')),
     h('h2', null, title),
     lines.map(line => h('p', null, ...line)),
-    gift && h('div', {class: 'gift'}, art(decorSvg(DECORS.indexOf(gift)), 'plot-art'),
-      h('p', null, ...phrases('加送裝飾：', gift.name))),
+    gift && h('div', {class: 'gift'}, [0, 1, 2].map(() => art(workerSvg(), 'gift-worker')), art(decorSvg(DECORS.indexOf(gift)), 'plot-art'),
+      h('p', null, ...phrases('寶寶們在蓋：', gift.name), '，到「我的城市」看')),
     close);
   const overlay = h('div', {class: `party ${kind}`, role: 'dialog', 'aria-modal': 'true', 'aria-label': title},
     finished && h('div', {class: 'confetti', 'aria-hidden': 'true'},

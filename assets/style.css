@@ -167,6 +167,24 @@ input[type="date"] { -webkit-appearance: none; appearance: none; display: block;
 .specials { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
 .special { display: flex; flex-direction: column; align-items: center; min-width: 0; text-align: center; font-size: 13px; line-height: 1.5; white-space: nowrap; }
 .decor { display: block; }
+.pop { transform-box: fill-box; transform-origin: 50% 100%; animation: grow .7s cubic-bezier(.3, 1.6, .5, 1) 1s backwards; }
+.pour { animation: pour 2.2s ease-out .4s backwards; }
+.planter { animation: plant 5s ease both; }
+.planter .arm { transform-origin: 54px 68px; animation: hammer .35s ease-in-out infinite alternate; }
+.sky-map .flow { animation: flow 2.4s linear infinite; }
+.viewer { position: fixed; inset: 0; z-index: 20; overflow-y: auto; background: var(--bg); padding: 0 12px 24px; }
+.viewer-head { position: sticky; top: 0; z-index: 3; display: flex; justify-content: space-between; align-items: center; gap: 8px; max-width: 440px; margin: 0 auto; padding: 10px 0; background: var(--bg); }
+.viewer-head h2 { margin: 0; font-size: 18px; white-space: nowrap; }
+.viewer-head .btn { width: auto; flex: none; padding-inline: 18px; }
+.viewer .sky { max-width: 440px; margin: 0 auto; }
+.gift { flex-wrap: wrap; }
+.gift-worker { width: 30px; flex: none; }
+.gift-worker .arm { transform-origin: 54px 68px; animation: hammer .35s ease-in-out infinite alternate; }
+@keyframes grow { from { transform: scale(0); opacity: 0; } }
+@keyframes pour { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0 0 0 0); } }
+@keyframes plant { 0% { opacity: 0; transform: translateY(-16px); } 8%, 78% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+@keyframes flow { to { stroke-dashoffset: -44; } }
+@media (prefers-reduced-motion: reduce) { .pop, .pour, .sky-map .flow { animation: none; } .planters { display: none; } }
 .special small { color: var(--muted); font-size: 12px; }
 .special.locked .plot-art { filter: grayscale(1) brightness(.8); opacity: .25; }
 .past li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; column-gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); }

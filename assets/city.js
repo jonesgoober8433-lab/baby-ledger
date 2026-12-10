@@ -53,6 +53,13 @@ export const houseName = (village, i) => {
 /** 蓋完 houses 棟時，總共拿到幾個裝飾 */
 export const decorCount = houses => Math.floor(houses / DECOR_EVERY);
 
+/** 一座島上的風景有幾樣 */
+export const SCENE_SIZE = 8;
+/** 這座島目前有幾樣風景：蓋滿＝全套；還在蓋＝這一村每 4 間 1 樣 */
+export const sceneCount = (village, housesDone) =>
+  housesDone >= villageSizeOf(village) ? SCENE_SIZE
+    : decorCount(housesBefore(village) + housesDone) - decorCount(housesBefore(village));
+
 /** 第 village 村之前所有村子的總棟數 */
 export const housesBefore = village =>
   village <= 1 ? 0 : FIRST_VILLAGE_HOUSES + LATER_VILLAGE_HOUSES * (village - 2);
