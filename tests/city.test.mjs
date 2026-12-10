@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {taipeiDate, award, cityState, PARTS, STYLES} from '../assets/city.js';
+import {taipeiDate, award, cityState, PARTS, VILLAGES, MAIN_HOUSES, villageLook, villageTitle,
+  housesBefore, overview, islands} from '../assets/city.js';
 
 // pick = s => [s.village, s.villageSize, s.housesDone, s.partsDone, s.nextPart]
 const pick = s => [s.village, s.villageSize, s.housesDone, s.partsDone, s.nextPart];
@@ -32,5 +33,51 @@ test('特殊建築跨村落累計，每 4 棟一個', () => {
 });
 test('常數', () => {
   assert.deepEqual(PARTS, ['地基','磚塊','木樑','窗戶','大門','屋頂','煙囪']);
-  assert.deepEqual(STYLES, ['紅瓦屋','小木屋','咖啡屋']);
+  assert.deepEqual(VILLAGES.map(v => v.name), ['徽派山村','江南水鄉','雪山櫻花村']);
+  assert.equal(MAIN_HOUSES, 96);
+});
+
+test('村莊風格：三種輪流，第 4 村起重新輪', () => {
+  assert.deepEqual([1, 2, 3, 4, 5, 6, 7].map(v => villageLook(v).key), ['hui', 'jn', 'sk', 'hui', 'jn', 'sk', 'hui']);
+  assert.equal(villageTitle(1), '第 1 村・徽派山村');
+  assert.equal(villageTitle(4), '第 4 村・徽派山村');
+});
+
+test('之前村落的總棟數', () => {
+  assert.deepEqual([1, 2, 3, 4, 5].map(housesBefore), [0, 24, 60, 96, 132]);
+});
+
+// [完工總棟數, 目標棟數, 目前第幾村, 村莊總數, 還鎖著幾座]
+const ov = n => { const o = overview(n); return [o.done, o.goal, o.village, o.villages, o.locked]; };
+test('總覽：前三村用 96 間、3 村；之後照實際算', () => {
+  assert.deepEqual(ov(0),   [0, 96, 1, 3, 2]);
+  assert.deepEqual(ov(10),  [1, 96, 1, 3, 2]);
+  assert.deepEqual(ov(67),  [9, 96, 1, 3, 2]);
+  assert.deepEqual(ov(167), [23, 96, 1, 3, 2]);
+  assert.deepEqual(ov(168), [24, 96, 2, 3, 1]);
+  assert.deepEqual(ov(420), [60, 96, 3, 3, 0]);
+  assert.deepEqual(ov(671), [95, 96, 3, 3, 0]);
+  assert.deepEqual(ov(672), [96, 132, 4, 4, 0]);
+  assert.deepEqual(ov(700), [100, 132, 4, 4, 0]);
+  assert.deepEqual(ov(672 + 252), [132, 168, 5, 5, 0]);
+});
+
+// 每座島：[第幾村, 狀態, 完工棟數, 總棟數]
+const isl = n => islands(n).map(i => [i.village, i.status, i.housesDone, i.size]);
+test('浮島：完工、施工中、鎖著；第 2、3 村一開始就看得到（鎖著）', () => {
+  assert.deepEqual(isl(0),   [[1, 'now', 0, 24], [2, 'locked', 0, 36], [3, 'locked', 0, 36]]);
+  assert.deepEqual(isl(167), [[1, 'now', 23, 24], [2, 'locked', 0, 36], [3, 'locked', 0, 36]]);
+  assert.deepEqual(isl(168), [[1, 'done', 24, 24], [2, 'now', 0, 36], [3, 'locked', 0, 36]]);
+  assert.deepEqual(isl(420), [[1, 'done', 24, 24], [2, 'done', 36, 36], [3, 'now', 0, 36]]);
+  assert.deepEqual(isl(700), [[1, 'done', 24, 24], [2, 'done', 36, 36], [3, 'done', 36, 36], [4, 'now', 4, 36]]);
+  assert.equal(islands(700)[3].partsDone, 0);
+  assert.equal(islands(67)[0].partsDone, 4);
+});
+
+test('蓋很久也不會壞：第 30 村還算得出來', () => {
+  const n = 168 + 252 * 28 + 7 * 5 + 3;
+  const s = cityState(n);
+  assert.deepEqual([s.village, s.housesDone, s.partsDone], [30, 5, 3]);
+  assert.equal(overview(n).done, 24 + 36 * 28 + 5);
+  assert.equal(islands(n).length, 30);
 });

@@ -1,67 +1,72 @@
-// 我的城市：進行中的屋子、村落地圖、特別建築、完工的村子，以及拿到建材時的蓋章畫面。
-import {cityState, PARTS, STYLES} from './city.js';
+// 我的城市：天空浮島地圖（施工中的大島＋完工／霧裡的小島）、今天的工地、特別建築，以及拿到建材時的蓋章畫面。
+import {cityState, islands, overview, housesBefore, villageLook, villageTitle, villageSizeOf, PARTS} from './city.js';
 import {h, phrases} from './dom.js';
-import {houseSvg, partSvg, specialSvg, sceneSvg, workerSvg, stampSvg, SPECIALS} from './art.js';
+import {houseSvg, partSvg, specialSvg, workerSvg, stampSvg, siteSvg, skyMapSvg, islandSvg, ringSvg, SPECIALS} from './art.js';
 
 const PER_HOUSE = PARTS.length;
 
-/** 只接 art.js 用常數組出來的字串，別拿來放使用者資料 */
+/** 只接 art.js 用常數與數字組出來的字串，別拿來放使用者資料 */
 function art(markup, className) {
   const box = h('div', {class: className});
   box.innerHTML = markup;
   return box;
 }
 
-/** 第 n 棟（從 0 起，跨村累計）的款式 */
-export const styleOf = n => STYLES[n % STYLES.length];
-
-const sizeOf = village => cityState(housesBefore(village) * PER_HOUSE).villageSize;
-function housesBefore(village) {
-  let total = 0;
-  for (let v = 1; v < village; v++) total += cityState(total * PER_HOUSE).villageSize;
-  return total;
-}
-
-// 還在第一個村子時不編號，畫面上才不會暗示還有下一個
-const villageName = (village, current) => current === 1 ? '寶寶村' : `第 ${village} 村`;
-
 /** 剛拿到一個建材後，要放哪一種慶祝 */
 export const celebrationKind = state =>
   state.partsDone ? 'part' : state.housesDone ? 'house' : 'village';
 
+/** 地圖上方的總覽。前三村：完工 X / 96 間・村莊 Y / 3；之後照實際的總棟數與第幾座浮島 */
+export function hudText(count) {
+  const {done, goal, village, villages, locked} = overview(count);
+  if (village > 3) return {line: [`完工 ${done} / ${goal} 間`, `・第 ${village} 座浮島`], sub: '三座村莊都完工了，繼續蓋新浮島'};
+  return {
+    line: [`完工 ${done} / ${goal} 間`, `・村莊 ${village} / ${villages}`],
+    sub: locked ? `下面還有 ${locked} 座浮島在霧裡` : '最後一座浮島，加油！',
+  };
+}
+
+/** 工地卡的標題列與「下一塊」那行 */
+export function siteText({village, housesDone, partsDone, nextPart}) {
+  return {
+    head: [villageTitle(village), `・第 ${housesDone + 1} 間　${partsDone}／${PER_HOUSE}`],
+    next: [`下一塊是「${nextPart}」，`, `再記 ${PER_HOUSE - partsDone} 天就完工`],
+  };
+}
+
 // ---------- 城市頁 ----------
 
-function building(state, total) {
-  const {village, villageSize, housesDone, partsDone, nextPart} = state;
-  const style = styleOf(total);
+function skyMap(count) {
+  const list = islands(count);
+  const {line, sub} = hudText(count);
+  const said = list.map(i => i.status === 'done' ? `第 ${i.village} 村・${i.name}：${i.size} 間全部完工`
+    : i.status === 'now' ? `第 ${i.village} 村・${i.name}：完工 ${i.housesDone}／${i.size} 間，第 ${i.housesDone + 1} 間蓋到 ${i.partsDone}／${PER_HOUSE}`
+      : `第 ${i.village} 村・${i.name}：還在霧裡，沒解鎖`);
+  const {done, goal} = overview(count);
+  return h('section', {class: 'sky'},
+    h('div', {class: 'hud'},
+      art(ringSvg(done, goal), 'ring-box'),
+      h('div', {class: 'hud-text'},
+        h('p', {class: 'hud-line'}, ...phrases(...line)),
+        h('p', {class: 'hud-sub'}, sub))),
+    h('div', {class: 'map-box', role: 'img', 'aria-label': `浮島地圖。${said.join('。')}`},
+      art(skyMapSvg(list), 'map-art')));
+}
+
+function building(state) {
+  const {village, partsDone, housesDone} = state;
+  const {head, next} = siteText(state);
   const steps = PARTS.map((name, i) => h('li',
     {class: i < partsDone ? 'done' : i === partsDone ? 'next' : null,
       'aria-label': `${name}${i < partsDone ? '：完成' : i === partsDone ? '：下一個' : ''}`},
     art(partSvg(i), 'step-icon'), h('span', null, name),
     i < partsDone && art(stampSvg(), 'step-stamp')));
-
-  return h('section', {class: 'card build'},
-    art(sceneSvg(village, {house: houseSvg(style, partsDone, {ghost: true}), worker: workerSvg()}), 'scene-box'),
-    h('h2', null, ...phrases(`第 ${housesDone + 1} 間`, `・${style}`)),
-    h('p', {class: 'note'}, ...phrases(`已蓋 ${partsDone}／${PER_HOUSE}，`, `本村共 ${villageSize} 間`)),
+  return h('section', {class: 'card site'},
+    h('div', {class: 'site-head'}, h('h2', null, '今天的工地'), h('p', {class: 'note'}, ...phrases(...head))),
+    art(siteSvg(villageLook(village).key, partsDone, housesDone), 'site-box'),
     h('ol', {class: 'steps-row'}, steps),
-    h('p', {class: 'next-line'}, ...phrases('下一個建材：', nextPart)),
+    h('p', {class: 'next-line'}, ...phrases(...next)),
     h('p', {class: 'note'}, ...phrases('每天記一筆，', '寶寶就蓋 1 個章')));
-}
-
-function villageMap({village, villageSize, housesDone, partsDone}, before) {
-  const plots = Array.from({length: villageSize}, (_, i) => {
-    const style = styleOf(before + i);
-    const [kind, parts, label] = i < housesDone ? ['done', PER_HOUSE, `${style}，完工`]
-      : i === housesDone ? ['now', partsDone, `${style}，施工中`] : ['empty', 0, '空地'];
-    return h('li', {class: `plot ${kind}`, 'aria-label': `第 ${i + 1} 間：${label}`},
-      kind === 'empty' ? h('div', {class: 'plot-art'}) : art(houseSvg(style, parts, {ghost: true}), 'plot-art'),
-      h('span', {class: 'plot-no'}, kind === 'now' ? '施工中' : String(i + 1)));
-  });
-  return h('section', {class: 'card'},
-    h('h2', null, villageName(village, village)),
-    h('p', {class: 'note'}, `完工 ${housesDone}／${villageSize} 間`),
-    h('ol', {class: `plots village-${village === 1 ? 'meadow' : 'sea'}`}, plots));
 }
 
 function specials(count, totalHouses) {
@@ -79,28 +84,27 @@ function specials(count, totalHouses) {
     h('ul', {class: 'specials'}, kinds));
 }
 
-function pastVillages(current) {
-  if (current === 1) return null;
-  const rows = Array.from({length: current - 1}, (_, i) => current - 1 - i).map(village =>
-    h('li', null,
-      art(sceneSvg(village, {house: houseSvg(styleOf(housesBefore(village)), PER_HOUSE)}), 'past-art'),
-      h('div', {class: 'past-text'},
-        h('strong', null, villageName(village, current)),
-        h('small', null, `${sizeOf(village)} 間全部完工`))));
-  return h('section', {class: 'card'}, h('h2', null, '完工的村子'), h('ul', {class: 'past'}, rows));
+/** 地圖上只畫前三村的小島；第 4 座以後完工的浮島列在這裡 */
+function moreVillages(current) {
+  if (current <= 5) return current === 5 ? list([4]) : null;
+  return list(Array.from({length: current - 4}, (_, i) => current - 1 - i));
+  function list(villages) {
+    return h('section', {class: 'card'}, h('h2', null, '完工的村子'),
+      h('ul', {class: 'past'}, villages.map(v => h('li', null,
+        h('strong', null, villageTitle(v)), h('small', null, `${villageSizeOf(v)} 間全部完工`)))));
+  }
 }
 
 /** count＝目前累積的建材數 */
 export function renderCity(el, count) {
   const state = cityState(count);
-  const before = housesBefore(state.village);
-  const total = before + state.housesDone;
+  const total = housesBefore(state.village) + state.housesDone;
   el.replaceChildren(...[
     h('h1', null, '我的城市'),
-    building(state, total),
-    villageMap(state, before),
+    skyMap(count),
+    building(state),
     specials(state.specials, total),
-    pastVillages(state.village),
+    moreVillages(state.village),
   ].filter(Boolean));
 }
 
@@ -113,24 +117,30 @@ export function celebrate(kind, state) {
   closeParty?.();
   const total = housesBefore(state.village) + state.housesDone; // 完工棟數
   const finished = kind !== 'part';
-  const style = styleOf(finished ? total - 1 : total);
-  const parts = finished ? PER_HOUSE : state.partsDone;
   const gift = finished && total % 4 === 0 && SPECIALS[(state.specials - 1) % SPECIALS.length];
+  const look = villageLook(state.village);
+  const doneVillage = state.village - 1;
 
-  const [title, ...lines] = kind === 'village'
-    ? [`${villageName(state.village - 1, state.village)}完工！`,
-      phrases(`${sizeOf(state.village - 1)} 間屋子`, '全部蓋好了'),
-      phrases(`第 ${state.village} 村開張，`, '換新風景囉')]
-    : kind === 'house'
-      ? ['屋子完工！', phrases(`第 ${state.housesDone} 間`, `${style}蓋好了`)]
-      : ['寶寶蓋章！', phrases('拿到 1 個建材：', PARTS[parts - 1])];
+  let title, lines, stage;
+  if (kind === 'village') {
+    const doneLook = villageLook(doneVillage);
+    title = `${doneLook.name}完工！`;
+    lines = [phrases(`${villageSizeOf(doneVillage)} 間屋子`, '全部蓋好了'), phrases(`${villageTitle(state.village)}`, '浮島解鎖囉')];
+    stage = art(islandSvg({...doneLook, size: villageSizeOf(doneVillage)}), 'party-island');
+  } else if (kind === 'house') {
+    title = '屋子完工！';
+    lines = [phrases(`第 ${state.housesDone} 間`, `${look.house}蓋好了`)];
+    stage = art(houseSvg(look.key, PER_HOUSE, {fresh: true, v: state.housesDone - 1}), 'party-house');
+  } else {
+    title = '寶寶蓋章！';
+    lines = [phrases('拿到 1 個建材：', PARTS[state.partsDone - 1])];
+    stage = art(houseSvg(look.key, state.partsDone, {fresh: true, v: state.housesDone}), 'party-house');
+  }
 
   const close = h('button', {type: 'button', class: 'btn'}, '收下');
   const box = h('div', {class: 'party-box'},
-    h('div', {class: 'party-stage'},
-      art(houseSvg(style, parts, {fresh: true}), 'party-house'),
-      art(workerSvg(), 'party-worker'),
-      art(stampSvg(), 'party-stamp')),
+    h('div', {class: `party-stage ${kind === 'village' ? 'sky-stage' : ''}`},
+      stage, art(workerSvg(), 'party-worker'), art(stampSvg(), 'party-stamp')),
     h('h2', null, title),
     lines.map(line => h('p', null, ...line)),
     gift && h('div', {class: 'gift'}, art(specialSvg(SPECIALS.indexOf(gift)), 'plot-art'),

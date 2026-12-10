@@ -2,7 +2,7 @@
 // 快取只在安裝時整組寫入（版本才會一致），執行中不再逐檔覆蓋。
 // ★ 每次部署只要外殼裡任何檔案有變，就要改 VERSION，手機裡的備份才會更新。
 //   VERSION 是外殼內容的指紋；忘了改的話 npm test 會失敗，並告訴你新的值。
-const VERSION = '9dee2514';
+const VERSION = '6bda3e2d';
 const PREFIX = 'ledger-'; // 同一個網域可能還有別的網站，只清自己的快取
 const CACHE = `${PREFIX}${VERSION}`;
 const SHELL = [
