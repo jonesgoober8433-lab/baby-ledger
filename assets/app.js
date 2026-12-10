@@ -8,6 +8,7 @@ import {renderIntro, renderRegister, renderLogin, renderWaiting, renderDisabled,
   renderLock, hasLock, setLock, clearLock, pinInput, pinDigits, watchAway, closeOverlays, park} from './auth-ui.js';
 import {renderRecord, toast} from './record.js';
 import {renderMonth} from './month.js';
+import {shareButton} from './share.js';
 import {renderCity, takeFresh} from './city-view.js';
 import {renderHealth} from './health.js';
 import {canInstall, shouldGuide, renderInstallGuide} from './install.js';
@@ -119,6 +120,7 @@ async function showCity(el, {store, member}) {
   try {
     const built = (await store.getMaterialDays(member.uid)).length;
       renderCity(el, built, {fresh: takeFresh(member.uid, built)});
+      el.append(shareButton(config.appName));
   } catch (error) {
     el.replaceChildren(h('h1', null, '我的城市'), h('p', {class: 'msg bad'}, error.message));
   }
@@ -153,6 +155,7 @@ function renderSettings(el, {member}) {
     h('h1', null, '設定'),
     form,
     canInstall() && h('button', {type: 'button', class: 'btn', onclick: install}, '📲 加到手機桌面'),
+    shareButton(config.appName),
     h('button', {type: 'button', class: 'btn ghost', onclick: logout}, '登出'),
   ].filter(Boolean));
 }

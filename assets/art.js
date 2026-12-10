@@ -324,15 +324,15 @@ const WORKER = `
   <rect x="24" y="60" width="32" height="27" rx="13" fill="#F6C453" stroke="${O}" stroke-width="2.5"/>
   <path d="M30 68h20v17a10 8 0 0 1-20 0z" fill="#5F86A6"/><path d="M32 62v8M48 62v8" stroke="#5F86A6" stroke-width="4"/>
   <circle cx="22" cy="72" r="5.5" fill="#FFD9BC" stroke="${O}" stroke-width="2"/>
-  <g class="arm"><path d="M54 68 66 58" stroke="${O}" stroke-width="11" stroke-linecap="round"/><path d="M54 68 66 58" stroke="#F6C453" stroke-width="7" stroke-linecap="round"/>
-    <path d="M67 60V42" stroke="#8A5636" stroke-width="4" stroke-linecap="round"/><rect x="58" y="35" width="19" height="10" rx="3" fill="#9AA0A8" stroke="${O}" stroke-width="2"/>
-    <circle cx="66" cy="58" r="5.5" fill="#FFD9BC" stroke="${O}" stroke-width="2"/></g>
   <circle cx="40" cy="42" r="23" fill="#FFD9BC" stroke="${O}" stroke-width="2.5"/>
   <path d="M15 33a25 25 0 0 1 50 0z" fill="#F2A93B" stroke="${O}" stroke-width="2.5"/><rect x="11" y="30" width="58" height="7" rx="3.5" fill="#E58F2A" stroke="${O}" stroke-width="2.5"/>
   <path d="M35 11h10v13H35z" fill="#FFD27A"/>
   <circle cx="31" cy="45" r="3" fill="${O}"/><circle cx="49" cy="45" r="3" fill="${O}"/>
   <circle cx="24" cy="52" r="4" fill="#F59C93" opacity=".75"/><circle cx="56" cy="52" r="4" fill="#F59C93" opacity=".75"/>
-  <path d="M35 52q5 5 10 0" fill="none" stroke="${O}" stroke-width="2.4" stroke-linecap="round"/>`;
+  <path d="M35 52q5 5 10 0" fill="none" stroke="${O}" stroke-width="2.4" stroke-linecap="round"/>
+  <g class="arm"><path d="M54 68 66 58" stroke="${O}" stroke-width="11" stroke-linecap="round"/><path d="M54 68 66 58" stroke="#F6C453" stroke-width="7" stroke-linecap="round"/>
+    <path d="M67 60V42" stroke="#8A5636" stroke-width="4" stroke-linecap="round"/><rect x="58" y="35" width="19" height="10" rx="3" fill="#9AA0A8" stroke="${O}" stroke-width="2"/>
+    <circle cx="66" cy="58" r="5.5" fill="#FFD9BC" stroke="${O}" stroke-width="2"/></g>`;
 export const workerSvg = () => svg('0 0 80 100', WORKER, 'worker');
 
 /** 紅色的寶寶章（寶寶臉印） */
