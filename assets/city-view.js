@@ -148,8 +148,7 @@ export function renderCity(el, count, {fresh = null} = {}) {
   const theme = villageLook(state.village).key;
   setTheme(theme);
   el.replaceChildren(...[
-    h('h1', null, '我的城市'),
-    musicButton(),
+    h('div', {class: 'title-row'}, h('h1', null, '我的城市'), musicButton()),
     skyMapSection(count, fresh),
     building(state),
   ].filter(Boolean));
