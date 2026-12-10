@@ -375,11 +375,11 @@ function bubble(x, y, text) {
 
 const rope = d => `<path d="${d}" fill="none" stroke="${O}" stroke-width="5"/><path d="${d}" fill="none" stroke="#C99A62" stroke-width="2.5" stroke-dasharray="7 5"/>`;
 
-// 大島：一排 4 間、屋子放大；江南在中間有一條運河
-const COLS = 4, ROW = 104, CANAL = 30, SCALE = .42, FIRST = 84;
+// 大島：一排 6 間（中間留給河），底下一條花園放景物；江南在中間有一條運河
+const COLS = 6, ROW = 70, CANAL = 30, SCALE = .31, FIRST = 70, GARDEN = 70;
 const canalAfter = size => Math.ceil(Math.ceil(size / COLS) / 2) - 1;
 const rowY = (key, size, top, r) => top + FIRST + r * ROW + (key === 'jn' && r > canalAfter(size) ? CANAL : 0);
-const COL_X = [62, 128, 262, 328];
+const COL_X = [56, 103, 150, 240, 287, 334];
 const colX = c => COL_X[c];
 
 // ---------- 風景：每 4 間屋子多一樣，位置固定，蓋滿就是一整幅 ----------
@@ -411,17 +411,18 @@ const bridge = (x, y) => archBridge(x, y + 10, 46);
 function scenery(key, size, T, B, n, fresh) {
   const rows = Math.ceil(size / COLS), canal = key === 'jn' ? canalAfter(size) : -1;
   const gaps = Array.from({length: rows}, (_, r) => r).filter(r => r !== canal); // 兩排屋子中間的空地
-  const gy = i => rowY(key, size, T, gaps[i % gaps.length]) + 32;
-  const treeSpots = [[40, 0], [352, 1], [146, 2], [244, 0], [38, 3], [354, 4], [244, 3], [146, 4], [352, 2], [40, 1]];
+  const gy = i => rowY(key, size, T, gaps[i % gaps.length]) + 14;
+  const yard = B - 24; // 屋子下面的花園
+  const treeSpots = [[35, 0], [356, 1], [35, 2], [356, 3], [35, 4], [356, 0], [35, 1], [356, 2], [35, 3], [356, 4]];
   const groups = [
     null,
-    treeSpots.map(([x, r], i) => [x, gy(r), tree(x, gy(r), .62, i % 3 === 2)]),
+    treeSpots.map(([x, r]) => [x, gy(r), tree(x, gy(r), .5, r % 3 === 2)]),
     [2, 4].map(i => [195, gy(i), bridge(195, gy(i) - 6)]),
-    [[95, gy(1), pond(95, gy(1) - 8)]],
-    [[92, 0], [298, 3], [94, 4], [296, 1]].map(([x, r]) => [x, gy(r), flowers(x, gy(r))]),
-    [[300, gy(0), place(decorSvg(5), 274, gy(0) - 46, 52, 50)]],
-    [[296, gy(2), place(decorSvg(6), 270, gy(2) - 44, 52, 50)]],
-    [3, 5].map(i => [195, gy(i), lanterns(150, gy(i) - 34, 195, gy(i) - 12, 240, gy(i) - 34, 5)]),
+    [[92, yard, pond(92, yard - 6)]],
+    [42, 150, 240, 348].map(x => [x, yard + 12, flowers(x, yard + 12)]),
+    [[286, yard, place(decorSvg(5), 260, yard - 40, 52, 50)]],
+    [[338, yard, place(decorSvg(6), 312, yard - 40, 52, 50)]],
+    [1, 3].map(i => [195, gy(i), lanterns(150, gy(i) - 34, 195, gy(i) - 12, 240, gy(i) - 34, 5)]),
   ];
   const pop = (body, i, cls = 'pop') => i === fresh ? `<g class="${cls}">${body}</g>` : body;
   let ground = '', front = '';
@@ -446,7 +447,7 @@ function scenery(key, size, T, B, n, fresh) {
 /** 大浮島：目前在蓋的村子（點進完工村子時也用它畫）。T＝草地頂端的 y；回傳 [圖形, 草地底的 y, 可以點的屋子位置] */
 function mainIsland(island, T, fresh = null) {
   const {key, size, housesDone, partsDone, name} = island;
-  const B = rowY(key, size, T, Math.ceil(size / COLS) - 1) + 56;
+  const B = rowY(key, size, T, Math.ceil(size / COLS) - 1) + 56 + GARDEN;
   const d = B - 404; // 跟提案稿（島底 404）的位移
   let g = '';
   if (key === 'sk') g += mountains([[96, T - 52, 62, T + 40], [190, T - 66, 70, T + 40], [292, T - 48, 64, T + 40]]);
@@ -477,7 +478,7 @@ function mainIsland(island, T, fresh = null) {
     if (i < housesDone) { g += houseAt(key, PARTS.length, x, y, SCALE, i); spots.push({i, x, y}); }
     else if (i === housesDone) {
       g += `<ellipse class="pulse" cx="${x}" cy="${y - 3}" rx="30" ry="8" fill="none" stroke="#F2A93B" stroke-width="3"/>` + houseAt(key, partsDone, x, y, SCALE, i);
-      marker = `<g class="bob">${place(workerSvg(), x + 18, y - 44, 34, 42)}</g>` + bubble(x, y - 50, `第${i + 1}間 ${partsDone}/7`);
+      marker = `<g class="bob">${place(workerSvg(), x + 12, y - 34, 28, 35)}</g>` + bubble(x, y - 40, `第${i + 1}間 ${partsDone}/7`);
       spots.push({i, x, y, now: true});
     } else g += houseAt(key, 0, x, y, SCALE);
   }
@@ -540,17 +541,17 @@ export function skyMap(list, {fresh = null} = {}) {
   const extra = cur.village - 1 - 3; // 前三村以外、已完工的浮島
   const [main, B, spots] = mainIsland(cur, MAP_TOP, fresh);
   const doors = [];
-  const S0 = B + 172, step = small.length > 2 ? 225 : 200; // 三座小島時拉開一點，雪山才不會疊到上一座的標籤
+  const S0 = B + 172, step = 250; // 小島兩兩並排；下一排拉開，雪山才不會疊到上一排的標籤
   const hint = village => `蓋完${villageLook(village - 1).name} ${list[village - 2].size} 間就解鎖`;
   let art = '', ropes = '';
   small.forEach((island, i) => {
-    const ox = i % 2 ? 194 : 14, oy = S0 + i * step;
+    const ox = i % 2 ? 200 : 8, oy = S0 + Math.floor(i / 2) * step;
     art += smallIsland(island, ox, oy, island.status === 'locked' ? hint(island.village) : '');
     if (island.status === 'done') doors.push({island, x: ox, y: oy - 40, w: SMALL_W, h: 244});
     ropes += rope(i === 0 ? `M42 ${B + 20}Q8 ${B + 96} ${ox + 26} ${oy + 20}`
-      : i % 2 ? `M150 ${oy - 64}Q214 ${oy - 30} ${ox + 22} ${oy + 12}` : `M240 ${oy - 64}Q176 ${oy - 30} ${ox + 160} ${oy + 12}`);
+      : i === 1 ? `M348 ${B + 20}Q382 ${B + 96} ${ox + 156} ${oy + 20}` : `M150 ${oy - 46}Q80 ${oy - 30} ${ox + 120} ${oy + 12}`);
   });
-  let H = S0 + (small.length - 1) * step + 262, more = '';
+  let H = S0 + (Math.ceil(small.length / 2) - 1) * step + 262, more = '';
   if (extra > 0) {
     more = chip(195, H - 8, 'done', `還有 ${extra} 座完工浮島`, '列在下面「完工的村子」');
     H += 36;
@@ -570,7 +571,7 @@ export function villageMap(island) {
 }
 export const skyMapSvg = list => skyMap(list).markup;
 /** 地圖上一間屋子的可點範圍（SVG 座標） */
-export const SPOT = {w: 64, h: 84, up: 72};
+export const SPOT = {w: 46, h: 64, up: 54};
 const MAP_TOP = 200; // 大島草地頂端；上面留給總覽（320px 時總覽會折成好幾行）
 
 /** 完工慶祝用：一座完工的小浮島（含底下的岩石） */
