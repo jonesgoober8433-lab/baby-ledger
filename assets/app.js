@@ -98,7 +98,7 @@ async function showCity(el, {store, member}) {
 }
 
 function renderSettings(el, {member}) {
-  const install = () => renderInstallGuide(root, {config, done: showShell});
+  const install = () => renderInstallGuide(root, {config, done: showShell, signedIn: true});
   const locked = hasLock(member.uid);
   const first = pinInput('pin1'), second = pinInput('pin2');
   for (const input of [first, second]) input.addEventListener('input', () => { input.value = pinDigits(input.value); });

@@ -20,6 +20,27 @@
 <body>
 <div id="app"><p class="loading">載入中…</p></div>
 <noscript><p class="loading">請開啟 JavaScript</p></noscript>
+<script>
+  // 程式載不進來時，不要永遠停在「載入中」
+  (function () {
+    function fail() {
+      var line = document.querySelector('#app > .loading');
+      if (!line || document.getElementById('reload')) return;
+      line.textContent = '打不開，請重新整理';
+      var button = document.createElement('button');
+      button.id = 'reload';
+      button.type = 'button';
+      button.className = 'btn reload';
+      button.textContent = '重新整理';
+      button.onclick = function () { location.reload(); };
+      line.after(button);
+    }
+    addEventListener('error', function (event) {
+      if (event.target && event.target.type === 'module') fail();
+    }, true);
+    setTimeout(fail, 10000);
+  })();
+</script>
 <script type="module" src="assets/app.js"></script>
 </body>
 </html>

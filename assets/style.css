@@ -226,6 +226,7 @@ input[type="date"] { -webkit-appearance: none; appearance: none; display: block;
 .save-state.bad { color: var(--bad); border-color: var(--bad); }
 
 /* 安裝引導 */
+.btn.reload { display: flex; width: auto; margin: 0 auto; }
 .center { display: flex; align-items: center; }
 .url { font-size: 14px; word-break: break-all; }
 .ios-box { line-height: 0; }

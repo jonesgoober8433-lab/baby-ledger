@@ -33,7 +33,8 @@ const wasSkipped = () => { try { return !!sessionStorage.getItem(SKIP_KEY); } ca
 export const canInstall = () => os !== 'desktop' && !standalone();
 export const shouldGuide = () => canInstall() && !skipped && !wasSkipped();
 
-const pageUrl = () => location.origin + location.pathname;
+// 帶 openExternalBrowser=1：貼到 LINE 裡點下去會直接用外部瀏覽器開
+const pageUrl = () => `${location.origin}${location.pathname}?openExternalBrowser=1`;
 
 function copyBox() {
   const status = h('p', {class: 'msg', role: 'status'});
@@ -50,11 +51,12 @@ function copyBox() {
 
 function inAppScreen() {
   const ios = os === 'ios';
+  const out = externalUrl(location.href, ua);
   return [
     h('h1', null, '換個瀏覽器打開'),
     h('p', {class: 'lead'}, ...phrases('在這裡', '沒辦法', '放到桌面')),
-    h('a', {class: 'btn', href: externalUrl(location.href, ua)}, '用瀏覽器開啟'),
-    h('p', {class: 'note'}, ...phrases('沒反應？', '按下面複製，', ios ? '到 Safari 貼上' : '到 Chrome 貼上')),
+    out && h('a', {class: 'btn', href: out}, '用瀏覽器開啟'),
+    h('p', {class: 'note'}, ...phrases(...(out ? ['沒反應？'] : []), '按下面複製，', ios ? '到 Safari 貼上' : '到 Chrome 貼上')),
     ...copyBox(),
     inApp(ua) !== 'line' && h('p', {class: 'note'}, ...phrases('也可以點右上角「⋯」，', '選「在瀏覽器開啟」')),
   ];
@@ -72,9 +74,11 @@ function androidScreen() {
     h('p', {class: 'lead'}, ...phrases('之後點圖示', '就能記帳')),
     promptEvent && h('button', {type: 'button', class: 'btn', onclick: async () => {
       const event = promptEvent;
-      promptEvent = null;
-      await event.prompt();
-      repaint();
+      if (!event) return;
+      promptEvent = null; // 一個提示只能用一次
+      try { await event.prompt(); }
+      catch (error) { console.warn(error); }
+      finally { repaint(); }
     }}, '📲 把 App 放桌面'),
     h('section', {class: 'card'},
       h('p', {class: 'label'}, promptEvent ? '按鈕沒反應的話' : '照這樣做'),
@@ -112,13 +116,13 @@ const PHONE = `<svg class="ios-demo" viewBox="0 0 200 250" aria-hidden="true" fo
   </g>
 </svg>`;
 
-function iosScreen() {
+function iosScreen(signedIn) {
   const demo = h('div', {class: 'ios-box'});
   demo.innerHTML = PHONE; // 常數字串，沒有任何使用者資料
   const safari = !/CriOS|FxiOS|EdgiOS/.test(ua);
   return [
     h('h1', null, '加到主畫面'),
-    h('p', {class: 'lead'}, ...phrases('先加到桌面，', '再從圖示打開', '註冊或登入')),
+    h('p', {class: 'lead'}, ...phrases('先加到桌面，', '再從圖示打開', signedIn ? '登入一次' : '註冊或登入')),
     demo,
     h('section', {class: 'card'},
       h('ol', {class: 'steps'},
@@ -126,14 +130,14 @@ function iosScreen() {
         h('li', null, ...phrases('點「加入主畫面」，', '再按「新增」')),
         h('li', null, ...phrases('回桌面點', '「記帳城」圖示'))),
       safari && h('p', {class: 'note'}, ...phrases('找不到分享鈕？', '先點右下角「⋯」'))),
-    h('p', {class: 'note'}, ...phrases('桌面版和瀏覽器', '資料是分開的，', '所以先加再註冊')),
+    h('p', {class: 'note'}, ...phrases('桌面版和瀏覽器', '資料是分開的，', signedIn ? '要再登入一次' : '所以先加再註冊')),
   ];
 }
 
-/** 把引導畫進 el；done() 在使用者按「先用網頁版」時呼叫 */
-export function renderInstallGuide(el, {config, done}) {
+/** 把引導畫進 el；done() 在使用者按返回鈕時呼叫。signedIn：從設定頁進來的 */
+export function renderInstallGuide(el, {config, done, signedIn = false}) {
   const paint = () => {
-    const screen = inApp(ua) ? inAppScreen() : os === 'ios' ? iosScreen() : androidScreen();
+    const screen = inApp(ua) ? inAppScreen() : os === 'ios' ? iosScreen(signedIn) : androidScreen();
     el.replaceChildren(h('main', {class: 'page'},
       h('div', {class: 'topline'}, themeButton()),
       ...screen.filter(Boolean),
@@ -142,7 +146,7 @@ export function renderInstallGuide(el, {config, done}) {
         repaint = () => {};
         try { sessionStorage.setItem(SKIP_KEY, '1'); } catch {}
         done();
-      }}, '先用網頁版'),
+      }}, signedIn ? '回設定' : '先用網頁版'),
       h('a', {class: 'link center', href: config.ig, target: '_blank', rel: 'noopener'}, '裝不起來？問 Edward')));
   };
   // 安裝提示可能晚到；畫面已經換掉就不要蓋回來

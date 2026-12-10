@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync, readdirSync, existsSync} from 'node:fs';
+import {createHash} from 'node:crypto';
 
 const root = new URL('../', import.meta.url);
 const read = path => readFileSync(new URL(path, root));
@@ -28,4 +29,20 @@ test('manifest 全部相對路徑，PNG 圖示尺寸正確', () => {
   }
   assert.equal(size('icons/icon-180.png'), '180x180');
   assert.ok(manifest.icons.some(i => i.sizes === '192x192') && manifest.icons.some(i => i.sizes === '512x512'));
+});
+
+test('外殼內容有變就要改 sw.js 的 VERSION（部署時手機才會換整組備份）', () => {
+  const hash = createHash('sha256');
+  for (const path of shell()) if (path !== './') hash.update(path).update(read(path));
+  const expected = hash.digest('hex').slice(0, 8);
+  assert.equal(read('sw.js').toString().match(/const VERSION = '([^']*)'/)[1], expected,
+    `請把 sw.js 的 VERSION 改成 '${expected}'`);
+});
+
+test('兩個頁面都有載入失敗的退路，且排在模組之前', () => {
+  for (const page of ['index.html', 'admin.html']) {
+    const html = read(page).toString();
+    assert.ok(html.indexOf("getElementById('reload')") > 0, page);
+    assert.ok(html.indexOf("getElementById('reload')") < html.indexOf('type="module"'), page);
+  }
 });
