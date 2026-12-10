@@ -25,7 +25,7 @@ export const VILLAGES = [
 const PARTS_PER_HOUSE = PARTS.length;   // 每棟 7 個建材
 const FIRST_VILLAGE_HOUSES = 24;        // 第 1 村 24 棟
 const LATER_VILLAGE_HOUSES = 36;        // 之後每村 36 棟
-const SPECIAL_EVERY = 4;                // 每 4 棟完成一個特殊建築
+const DECOR_EVERY = 4;                  // 每蓋完 4 棟送 1 個城市裝飾
 const MAIN_VILLAGES = VILLAGES.length;  // 總覽先以 3 座村莊為目標
 export const MAIN_HOUSES = FIRST_VILLAGE_HOUSES + LATER_VILLAGE_HOUSES * (MAIN_VILLAGES - 1); // 96
 const TAIPEI_OFFSET_MS = 8 * 60 * 60 * 1000; // 台北為 UTC+8，無夏令時間
@@ -50,6 +50,9 @@ export const houseName = (village, i) => {
   return names[i % names.length];
 };
 
+/** 蓋完 houses 棟時，總共拿到幾個裝飾 */
+export const decorCount = houses => Math.floor(houses / DECOR_EVERY);
+
 /** 第 village 村之前所有村子的總棟數 */
 export const housesBefore = village =>
   village <= 1 ? 0 : FIRST_VILLAGE_HOUSES + LATER_VILLAGE_HOUSES * (village - 2);
@@ -70,7 +73,7 @@ export function cityState(count) {
     housesDone,
     partsDone,
     nextPart: PARTS[partsDone],
-    specials: Math.floor((housesBefore(village) + housesDone) / SPECIAL_EVERY),
+    decors: decorCount(housesBefore(village) + housesDone),
   };
 }
 

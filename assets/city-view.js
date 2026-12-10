@@ -1,7 +1,7 @@
-// 我的城市：天空浮島地圖（施工中的大島＋完工／霧裡的小島）、今天的工地、特別建築，以及拿到建材時的蓋章畫面。
+// 我的城市：天空浮島地圖（施工中的大島＋完工／霧裡的小島）、今天的工地、城市裝飾，以及拿到建材時的蓋章畫面。
 import {cityState, islands, overview, housesBefore, villageLook, villageTitle, villageSizeOf, houseName, PARTS} from './city.js';
 import {h, phrases} from './dom.js';
-import {houseSvg, partSvg, specialSvg, workerSvg, stampSvg, siteSvg, skyMap, SPOT, islandSvg, ringSvg, SPECIALS} from './art.js';
+import {houseSvg, partSvg, decorSvg, workerSvg, stampSvg, siteSvg, skyMap, SPOT, islandSvg, ringSvg, DECORS} from './art.js';
 
 const PER_HOUSE = PARTS.length;
 
@@ -103,18 +103,18 @@ function building(state) {
     h('p', {class: 'note'}, ...phrases('每天記一筆，', '寶寶就蓋 1 個章')));
 }
 
-function specials(count, totalHouses) {
-  const kinds = SPECIALS.map(({name}, i) => {
-    const owned = Math.ceil((count - i) / SPECIALS.length); // 依序輪流拿到
+function decors(count, totalHouses) {
+  const kinds = DECORS.map(({name}, i) => {
+    const owned = Math.ceil((count - i) / DECORS.length); // 依序輪流拿到
     return h('li', {class: owned > 0 ? 'special' : 'special locked'},
-      art(specialSvg(i), 'plot-art'),
+      art(decorSvg(i), 'plot-art'),
       h('span', null, owned > 0 ? name : '？？？'),
-      h('small', null, owned > 0 ? `${owned} 棟` : '未解鎖'));
+      h('small', null, owned > 0 ? `${owned} 個` : '未解鎖'));
   });
   const left = 4 - totalHouses % 4;
   return h('section', {class: 'card'},
-    h('h2', null, '特別建築'),
-    h('p', {class: 'note'}, ...phrases(count ? `已有 ${count} 棟，` : '', `再蓋 ${left} 間屋子`, '就送 1 棟')),
+    h('h2', null, '城市裝飾'),
+    h('p', {class: 'note'}, ...phrases(count ? `已有 ${count} 個，` : '', `再蓋 ${left} 間屋子`, '就送 1 個')),
     h('ul', {class: 'specials'}, kinds));
 }
 
@@ -137,7 +137,7 @@ export function renderCity(el, count) {
     h('h1', null, '我的城市'),
     skyMapSection(count),
     building(state),
-    specials(state.specials, total),
+    decors(state.decors, total),
     moreVillages(state.village),
   ].filter(Boolean));
 }
@@ -151,7 +151,7 @@ export function celebrate(kind, state) {
   closeParty?.();
   const total = housesBefore(state.village) + state.housesDone; // 完工棟數
   const finished = kind !== 'part';
-  const gift = finished && total % 4 === 0 && SPECIALS[(state.specials - 1) % SPECIALS.length];
+  const gift = finished && total % 4 === 0 && DECORS[(state.decors - 1) % DECORS.length];
   const look = villageLook(state.village);
   const doneVillage = state.village - 1;
 
@@ -179,8 +179,8 @@ export function celebrate(kind, state) {
       stage, art(workerSvg(), 'party-worker'), art(stampSvg(), 'party-stamp')),
     h('h2', null, title),
     lines.map(line => h('p', null, ...line)),
-    gift && h('div', {class: 'gift'}, art(specialSvg(SPECIALS.indexOf(gift)), 'plot-art'),
-      h('p', null, ...phrases('加送特別建築：', gift.name))),
+    gift && h('div', {class: 'gift'}, art(decorSvg(DECORS.indexOf(gift)), 'plot-art'),
+      h('p', null, ...phrases('加送裝飾：', gift.name))),
     close);
   const overlay = h('div', {class: `party ${kind}`, role: 'dialog', 'aria-modal': 'true', 'aria-label': title},
     finished && h('div', {class: 'confetti', 'aria-hidden': 'true'},

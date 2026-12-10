@@ -17,7 +17,7 @@ test('村落進度', () => {
   assert.deepEqual(pick(cityState(167)), [1,24,23,6,'煙囪']);
   assert.deepEqual(pick(cityState(168)), [2,36,0,0,'地基']);
   assert.deepEqual(pick(cityState(168+252)), [3,36,0,0,'地基']);
-  assert.equal(cityState(28).specials, 1);
+  assert.equal(cityState(28).decors, 1);
 });
 test('award 不修改輸入陣列', () => {
   const input = ['2026-12-01'];
@@ -25,11 +25,11 @@ test('award 不修改輸入陣列', () => {
   assert.deepEqual(input, ['2026-12-01']);
   assert.notEqual(r.days, input);
 });
-test('特殊建築跨村落累計，每 4 棟一個', () => {
-  assert.equal(cityState(168).specials, 6);                 // 第 1 村 24 棟 → 6
-  assert.equal(cityState(168 + 7*3).specials, 6);           // 24 + 3 = 27 棟 → 6
-  assert.equal(cityState(168 + 7*4).specials, 7);           // 24 + 4 = 28 棟 → 7
-  assert.equal(cityState(168 + 252 + 7*4).specials, 16);    // 24 + 36 + 4 = 64 棟 → 16
+test('城市裝飾跨村落累計，每 4 棟一個', () => {
+  assert.equal(cityState(168).decors, 6);                 // 第 1 村 24 棟 → 6
+  assert.equal(cityState(168 + 7*3).decors, 6);           // 24 + 3 = 27 棟 → 6
+  assert.equal(cityState(168 + 7*4).decors, 7);           // 24 + 4 = 28 棟 → 7
+  assert.equal(cityState(168 + 252 + 7*4).decors, 16);    // 24 + 36 + 4 = 64 棟 → 16
 });
 test('常數', () => {
   assert.deepEqual(PARTS, ['地基','磚塊','木樑','窗戶','大門','屋頂','煙囪']);

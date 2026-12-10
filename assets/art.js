@@ -1,7 +1,7 @@
 // 內嵌插圖：全部回傳 SVG 字串，只由程式裡的常數與數字組成（不放任何使用者資料），不碰 DOM。
 // 畫風：Q 版、粗外框（地圖提案 C「三座天空浮島」）。天空、草地、霧等顏色走 style.css 的變數，深色模式會變成夜空。
 // 效能：地圖上可能有上千個圖形，所以不用 filter／模糊；霧是用淡色剪影＋圓角雲朵疊出來的（不會有方形邊）。
-import {PARTS, villageLook} from './city.js';
+import {PARTS, villageLook, housesBefore, decorCount} from './city.js';
 
 const O = '#4A3426'; // 外框色
 
@@ -296,30 +296,26 @@ export function siteSvg(key, parts, i = 0) {
   return svg(`-150 ${top} 270 ${6 - top}`, houseBody(key, parts, {ghost: true, i}) + place(workerSvg(), -150, -72, 56, 70, 'site-worker'), 'site-art');
 }
 
-// ---------- 特別建築 ----------
+// ---------- 城市裝飾（每 4 間屋子送 1 個，依序輪流） ----------
 
-const ground = '<rect x="12" y="104" width="96" height="8" rx="4" fill="#B3A291"/>';
-export const SPECIALS = [
-  {name: '麵包店', art: `${ground}<rect x="22" y="52" width="76" height="54" fill="#F7D9A8"/><path d="M18 54q4-24 42-24t42 24z" fill="#C97B3D"/>
-    <path d="M20 54h80l2 10q-7 8-14 0q-7 8-14 0q-7 8-14 0q-7 8-14 0q-7 8-14 0q-7 8-14 0z" fill="#D9776A"/>
-    <rect x="30" y="74" width="34" height="22" rx="4" fill="var(--glass)" stroke="#FFF8EC" stroke-width="3"/><path d="M72 106V76h18v30z" fill="#8A5636"/>
-    <ellipse cx="47" cy="90" rx="13" ry="6" fill="#C98A47"/><path d="M41 87l3 5M47 86l3 5M53 87l2 4" stroke="#F7D9A8" stroke-width="2"/>`},
-  {name: '公園', art: `<ellipse cx="60" cy="104" rx="52" ry="10" fill="#8FBF6F"/><path d="M36 102V70" stroke="#8A5636" stroke-width="8" stroke-linecap="round"/>
-    <g fill="#6FA85C"><circle cx="36" cy="52" r="22"/><circle cx="23" cy="66" r="14"/><circle cx="51" cy="65" r="15"/></g>
-    <g fill="#EE8F8F"><circle cx="29" cy="49" r="3"/><circle cx="45" cy="59" r="3"/><circle cx="40" cy="42" r="3"/></g>
-    <path d="M66 86h38M66 93h38M70 86v18M100 86v18" stroke="#B9834F" stroke-width="5" stroke-linecap="round"/>`},
-  {name: '學校', art: `${ground}<rect x="18" y="58" width="84" height="48" fill="#F2E3C6"/><rect x="43" y="34" width="34" height="72" fill="#F7EBD3"/>
-    <path d="M39 36 60 17l21 19z" fill="#BC4B3C"/><path d="M14 60 24 47h19v13zM106 60 96 47H77v13z" fill="#BC4B3C"/>
-    <circle cx="60" cy="48" r="9" fill="#FFF8EC" stroke="#7A5530" stroke-width="2"/><path d="M60 43v5h4" fill="none" stroke="#4A3426" stroke-width="1.8"/>
-    <path d="M60 17V3" stroke="#7A5530" stroke-width="2"/><path d="M61 3h13l-3 4 3 4H61z" fill="#F2A93B"/>
-    <g fill="var(--glass)"><rect x="24" y="68" width="13" height="14" rx="3"/><rect x="83" y="68" width="13" height="14" rx="3"/><rect x="48" y="64" width="9" height="12" rx="3"/><rect x="63" y="64" width="9" height="12" rx="3"/></g>
-    <path d="M51 106V89a9 9 0 0 1 18 0v17z" fill="#8A5636"/>`},
-  {name: '圖書館', art: `${ground}<rect x="20" y="52" width="80" height="54" fill="#E9D3B4"/><path d="M12 54 60 24l48 30z" fill="#7A8FA6"/>
-    <path d="M44 44h10v-8H44zM55 44h6v-10h-6zM63 44h9v-7h-9z" fill="#FFF8EC"/><rect x="16" y="54" width="88" height="7" fill="#FFF8EC"/>
-    <g fill="#FFF8EC"><rect x="26" y="61" width="8" height="43"/><rect x="43" y="61" width="8" height="43"/><rect x="69" y="61" width="8" height="43"/><rect x="86" y="61" width="8" height="43"/></g>
-    <path d="M53 106V82a7 7 0 0 1 14 0v24z" fill="#8A5636"/>`},
+const g = body => `<g stroke="${O}" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round">${body}</g>`;
+const grass = '<ellipse cx="60" cy="102" rx="54" ry="11" fill="#9CCB7A"/>';
+export const DECORS = [
+  {name: '小河', art: g(`${grass}<path d="M8 66q22-16 44 0t60-2v30q-30 18-56 2t-48 4z" fill="#86C8DC"/>`)
+    + '<path d="M24 78q8-6 16 0t16 0M68 86q8-6 16 0t16 0" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-linecap="round"/>'},
+  {name: '櫻花樹', art: g(`${grass}<path d="M54 102l3-40h8l3 40z" fill="#8A5636"/>`)
+    + blob([[60, 36, 22], [38, 52, 17], [82, 52, 17], [48, 24, 13], [74, 26, 13]], '#F7B9CB', 3.5)
+    + '<g fill="#FDE3EA"><circle cx="50" cy="38" r="4"/><circle cx="72" cy="46" r="4"/><circle cx="38" cy="54" r="3"/><circle cx="74" cy="24" r="3"/></g>'},
+  {name: '石拱橋', art: g(`<path d="M6 84h108v20H6z" fill="#86C8DC"/><path d="M10 94L18 62Q60 26 102 62L110 94H88A28 28 0 0 0 32 94Z" fill="#DDD6C8"/><path d="M24 58V46M42 46V35M60 42V31M78 46V35M96 58V46M24 46Q60 20 96 46" fill="none"/>`)},
+  {name: '荷花池', art: g(`<ellipse cx="60" cy="82" rx="52" ry="26" fill="#86C8DC"/><ellipse cx="36" cy="86" rx="17" ry="9" fill="#6FA85C"/><ellipse cx="86" cy="76" rx="14" ry="7" fill="#6FA85C"/><path d="M62 82q-26-8-18-30q16 6 18 30q2-24 18-30q8 22-18 30z" fill="#F7B9CB"/><path d="M62 82q-14-22 0-40q14 18 0 40z" fill="#FDE3EA"/>`)},
+  {name: '假山', art: g(`${grass}<path d="M18 102L34 58L48 70L62 28L78 62L90 52L104 102Z" fill="#B5AEA2"/><path d="M62 28l-8 26l10 10M34 58l6 24" fill="none"/>`)
+    + blob([[26, 92, 8], [96, 90, 9]], '#6FA85C', 3)},
+  {name: '風車', art: g(`${grass}<path d="M46 102l6-52h16l6 52z" fill="#F2E3C6"/><path d="M60 50L28 22l10-10zM60 50L88 18l10 10zM60 50l32 28l-10 10zM60 50L32 82L22 72z" fill="#E2604E"/><circle cx="60" cy="50" r="7" fill="#F6C453"/><path d="M54 102V88a6 6 0 0 1 12 0v14z" fill="#8A5636"/>`)},
+  {name: '花圃', art: g(`${grass}<path d="M14 82h92v22H14z" fill="#B9834F"/><path d="M30 82V62M60 82V52M90 82V62" fill="none"/>`)
+    + blob([[30, 58, 10]], '#E2604E', 3) + blob([[60, 48, 12]], '#F7D23E', 3) + blob([[90, 58, 10]], '#9C6ADE', 3)},
+  {name: '燈籠架', art: g(`${grass}<path d="M20 102V28M100 102V28M14 30h92" fill="none"/><path d="M38 30v14M60 30v22M82 30v14" fill="none"/><ellipse cx="38" cy="58" rx="11" ry="14" fill="#E0412F"/><ellipse cx="60" cy="66" rx="11" ry="14" fill="#E0412F"/><ellipse cx="82" cy="58" rx="11" ry="14" fill="#E0412F"/>`)},
 ];
-export const specialSvg = index => svg('0 0 120 116', SPECIALS[index % SPECIALS.length].art, 'house');
+export const decorSvg = index => svg('0 0 120 116', DECORS[index % DECORS.length].art, 'decor');
 
 // ---------- 浮島地圖（寬 390） ----------
 
@@ -388,7 +384,10 @@ const colX = c => 78 + c * 78;
 /** 大浮島：目前在蓋的村子。T＝草地頂端的 y；回傳 [圖形, 草地底的 y, 可以點的屋子位置] */
 function mainIsland(island, T) {
   const {key, size, housesDone, partsDone, name} = island;
-  const B = rowY(key, size, T, Math.ceil(size / COLS) - 1) + 40;
+  // 這一村拿到的裝飾排在屋子下方的花園帶，一排 5 個，浮島跟著往下長
+  const last = rowY(key, size, T, Math.ceil(size / COLS) - 1), before = housesBefore(island.village);
+  const first = decorCount(before), gifts = decorCount(before + housesDone) - first;
+  const B = last + 40 + Math.ceil(gifts / 5) * 56;
   const d = B - 404; // 跟提案稿（島底 404）的位移
   let g = '';
   if (key === 'sk') g += mountains([[96, T - 52, 62, T + 40], [190, T - 66, 70, T + 40], [292, T - 48, 64, T + 40]]);
@@ -421,6 +420,7 @@ function mainIsland(island, T) {
       spots.push({i, x, y, now: true});
     } else g += houseAt(key, 0, x, y, SCALE);
   }
+  for (let k = 0; k < gifts; k++) g += place(decorSvg(first + k), 40 + (k % 5) * 64, last + 12 + Math.floor(k / 5) * 56, 56, 54, 'map-decor');
   g += marker;
   // 旗子：村名＋進度
   const label = `${name} ${housesDone}/${size}`, fw = tw(label, 13) + 34;
@@ -453,10 +453,17 @@ function smallIslandBody({key, size}, ox, oy, mist) {
   return g;
 }
 
+/** 完工小島的裝飾：這一村拿到的排成一排放在屋子下方 */
+function smallDecors({village, size}, ox, oy) {
+  const first = decorCount(housesBefore(village)), n = decorCount(housesBefore(village) + size) - first;
+  const x = ox + (SMALL_W - n * 19) / 2;
+  return Array.from({length: n}, (_, k) => place(decorSvg(first + k), x + k * 19, oy + 123, 19, 19, 'mini-decor')).join('');
+}
+
 /** 小浮島：完工（清楚＋勾勾）或鎖著（霧裡剪影＋鎖） */
 function smallIsland(island, ox, oy, lockHint) {
   const title = `第 ${island.village} 村・${island.name}`;
-  if (island.status !== 'locked') return smallIslandBody(island, ox, oy, false) + chip(ox + SMALL_W / 2, oy + 178, 'done', title, `${island.size} 間全部完工`);
+  if (island.status !== 'locked') return smallIslandBody(island, ox, oy, false) + smallDecors(island, ox, oy) + chip(ox + SMALL_W / 2, oy + 178, 'done', title, `${island.size} 間全部完工`);
   // 霧：圓角雲朵疊在剪影上（沒有方形邊）
   let wisps = '';
   for (let i = 0; i < 7; i++) {

@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>寶寶記帳城・城市試玩</title>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<main class="page">
+  <p class="note">試玩頁：不用登入，不會存任何資料。按下面的按鈕模擬蓋房子。</p>
+  <div class="card" id="bar">
+    <button type="button" class="btn" data-add="7">+1 間</button>
+    <button type="button" class="btn" data-add="28">+4 間（送裝飾）</button>
+    <button type="button" class="btn" data-add="1">+1 建材</button>
+    <button type="button" class="btn" data-add="0">歸零</button>
+  </div>
+  <div class="page" id="city" style="padding:0"></div>
+</main>
+<script type="module">
+import {renderCity, celebrate, celebrationKind} from './assets/city-view.js';
+import {cityState} from './assets/city.js';
+const el = document.getElementById('city');
+let count = Math.max(0, Number(new URLSearchParams(location.search).get('n') ?? 84) || 0);
+renderCity(el, count);
+document.getElementById('bar').addEventListener('click', event => {
+  const button = event.target.closest('[data-add]');
+  if (!button) return;
+  const add = Number(button.dataset.add), before = cityState(count).decors;
+  count = add ? count + add : 0;
+  renderCity(el, count);
+  // 只在剛拿到裝飾時跳慶祝畫面，免得每按一次都擋住地圖
+  const state = cityState(count);
+  if (add && state.decors > before) celebrate(celebrationKind(state), state);
+});
+</script>
+</body>
+</html>

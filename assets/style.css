@@ -166,6 +166,7 @@ input[type="date"] { -webkit-appearance: none; appearance: none; display: block;
 .plot-art { width: 100%; aspect-ratio: 120 / 116; }
 .specials { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
 .special { display: flex; flex-direction: column; align-items: center; min-width: 0; text-align: center; font-size: 13px; line-height: 1.5; white-space: nowrap; }
+.decor { display: block; }
 .special small { color: var(--muted); font-size: 12px; }
 .special.locked .plot-art { filter: grayscale(1) brightness(.8); opacity: .25; }
 .past li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; column-gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); }

@@ -93,3 +93,18 @@ test('地圖上可以點的屋子：完工的＋施工中那間', () => {
   assert.equal(spots.length, 36);
   assert.ok(spots.every(s => s.x - 39 >= 0 && s.x + 39 <= width && s.y < height));
 });
+
+test('每 4 間送的裝飾會擺在目前這座島上', () => {
+  const decors = n => count(map(n), 'map-decor');
+  assert.equal(decors(7 * 3), 0);
+  assert.equal(decors(7 * 4), 1);
+  assert.equal(decors(7 * 23), 5);
+  assert.equal(decors(168), 0);            // 新村子重新擺
+  assert.equal(decors(168 + 7 * 35), 8);   // 第 25～59 間之間拿到第 7～14 個
+});
+
+test('蓋滿的小島上也看得到裝飾', () => {
+  assert.equal(count(map(0), 'mini-decor'), 0);
+  assert.equal(count(map(168), 'mini-decor'), 6);
+  assert.equal(count(map(420), 'mini-decor'), 15);
+});
