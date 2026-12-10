@@ -68,7 +68,7 @@ export function renderMonth(el, {store, member}) {
       h('section', {class: 'card'},
         h('h2', null, '支出類別'),
         h('ul', {class: 'cat-list'}, EXPENSE_CATEGORIES.map(category)),
-        s.hasRecord && finance.fixed.length > 0 && h('p', {class: 'note'}, '金額已含固定支出')),
+        s.hasRecord && finance.fixed.some(f => f.startMonth <= ym && (!f.endMonth || ym <= f.endMonth)) && h('p', {class: 'note'}, '金額已含固定支出')),
       h('section', {class: 'card'},
         h('h2', null, '明細'),
         entries.length

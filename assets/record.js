@@ -42,13 +42,14 @@ async function write(store, uid, draft, now) {
     note: String(draft.note ?? '').trim(), method: draft.method || '',
     createdAt: existing?.createdAt ?? now};
 
-  // putEntry 以 entry.date 決定月份，換月份要先把舊的拿掉
-  if (moved) await store.deleteEntry(uid, oldDate, id);
+  // putEntry 以 entry.date 決定月份，換月份要把舊的拿掉。先寫後刪，寫入失敗原本那筆還在
   await store.putEntry(uid, entry);
+  if (moved) await store.deleteEntry(uid, oldDate, id);
 
   // 修改舊帳不算「今天記帳」：不給建材、不計次
   if (oldDate) return {entry, awarded: false};
-  const awarded = await giveMaterial(store, uid, now);
+  // 帳已經寫進去了，後面失敗也算存好；否則使用者重送、改了日期就會多一筆
+  const awarded = await giveMaterial(store, uid, now).catch(error => { console.warn(error); return false; });
   if (!existing) await store.touchUsage(uid, {entry: true}).catch(error => console.warn(error));
   return {entry, awarded};
 }
@@ -108,6 +109,7 @@ export function entryForm({store, uid, entry, onSaved}) {
     ? {...entry, oldDate: entry.date}
     : {id: crypto.randomUUID(), kind: 'expense', date: taipeiDate(Date.now()), category: '', type: '', method: ''};
   let dateTouched = Boolean(entry);
+  let typeTouched = false; // 自己點過類型就不再用類別預設蓋掉
 
   const amount = h('input', {id: 'amount', class: 'amount', inputmode: 'decimal', autocomplete: 'off', placeholder: '0'});
   const date = h('input', {id: 'date', type: 'date', min: '2000-01-01', max: '2099-12-31'});
@@ -123,26 +125,27 @@ export function entryForm({store, uid, entry, onSaved}) {
   const kinds = choices('segment', '支出或收入', value => {
     if (value === draft.kind) return;
     Object.assign(draft, {kind: value, category: '', type: ''});
+    typeTouched = false;
     paint();
   });
   kinds.fill(['expense', 'income'], v => v === 'income' ? '收入' : '支出');
 
-  const types = choices('segment', '類型', value => { draft.type = value; });
+  const types = choices('segment', '類型', value => { draft.type = value; typeTouched = true; });
   types.fill(TYPES, v => v);
   const typeField = h('div', {class: 'field'}, h('span', {class: 'field-label'}, '類型'), types.el);
 
   const categories = choices('categories', '類別', value => {
+    if (value === draft.category) return;
     draft.category = value;
-    draft.type = draft.kind === 'income' ? '' : defaultType(value);
+    if (!typeTouched) draft.type = ''; // 空的＝跟著類別預設
     paintType();
   });
   const hint = h('p', {class: 'note'}, ...phrases('固定支出會自動算入，', '不用再記一次'));
 
   function paintType() {
-    types.set(draft.type);
-    for (const button of types.el.children) {
-      button.disabled = draft.category === SAVING_CATEGORY && button.dataset.value !== '儲蓄';
-    }
+    const saving = draft.category === SAVING_CATEGORY;
+    types.set(saving ? '儲蓄' : draft.type || (draft.category && defaultType(draft.category)));
+    for (const button of types.el.children) button.disabled = saving && button.dataset.value !== '儲蓄';
   }
   function paint() {
     kinds.set(draft.kind);

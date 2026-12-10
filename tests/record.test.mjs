@@ -106,3 +106,22 @@ test('shiftMonth 跨年', () => {
   assert.equal(shiftMonth('2026-12', 1), '2027-01');
   assert.equal(shiftMonth('2026-05', 1), '2026-06');
 });
+
+test('換月份修改時寫入失敗：原本那筆還在', async () => {
+  const {store, uid} = await setup();
+  const {entry} = await saveRecord(store, uid, draft(), NOW);
+  const broken = {...store, putEntry: async () => { throw new Error('寫入失敗'); }};
+  await assert.rejects(saveRecord(broken, uid, draft({oldDate: '2026-12-10', date: '2026-11-30'}), NOW), /寫入失敗/);
+  assert.deepEqual(await store.getMonth(uid, '2026-12'), [entry]);
+  assert.deepEqual(await store.getMonth(uid, '2026-11'), []);
+});
+
+test('帳寫進去了但建材失敗：算存好，不丟錯', async t => {
+  t.mock.method(console, 'warn', () => {});
+  const {store, uid, entries} = await setup();
+  const broken = {...store, addMaterialDay: async () => { throw new Error('建材失敗'); }};
+  const {entry, awarded} = await saveRecord(broken, uid, draft(), NOW);
+  assert.equal(awarded, false);
+  assert.deepEqual(await store.getMonth(uid, '2026-12'), [entry]);
+  assert.equal(await entries(), 1);
+});
