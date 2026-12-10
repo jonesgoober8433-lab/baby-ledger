@@ -17,14 +17,11 @@ function art(markup, className) {
 export const celebrationKind = state =>
   state.partsDone ? 'part' : state.housesDone ? 'house' : 'village';
 
-/** 地圖上方的總覽。前三村：完工 X / 96 間・村莊 Y / 3；之後照實際的總棟數與第幾座浮島 */
+/** 地圖上方的總覽：三年 12 村的進度，下面寫第幾年、在哪個國家 */
 export function hudText(count) {
-  const {done, goal, village, villages, locked} = overview(count);
-  if (village > 3) return {line: [`完工 ${done} / ${goal} 間・`, `第 ${village} 座浮島`], sub: ['三座村莊都完工了，', '繼續蓋新浮島']};
-  return {
-    line: [`完工 ${done} / ${goal} 間・`, `村莊 ${village} / ${villages}`],
-    sub: locked ? [`下面還有 ${locked} 座浮島`, '在霧裡'] : ['最後一座浮島，', '加油！'],
-  };
+  const {done, goal, village, year} = overview(count);
+  const {country, name} = villageLook(village);
+  return {line: [`完工 ${done} / ${goal} 間・`, `第 ${village} 村`], sub: [`第 ${year} 年・`, `${country}${name}`]};
 }
 
 /** 工地卡：正在蓋的屋子名字、標題列與「下一塊」那行 */
@@ -74,7 +71,7 @@ function openVillage(island) {
   const before = setTheme(island.key);
   const title = villageTitle(island.village);
   const overlay = h('div', {class: 'viewer', role: 'dialog', 'aria-modal': 'true', 'aria-label': title},
-    h('div', {class: 'viewer-head'}, h('h2', null, title), musicButton(), close), h('section', {class: 'sky'}, box));
+    h('div', {class: 'viewer-head'}, h('h2', null, title), close), h('section', {class: 'sky', 'data-v': island.key}, box));
   const onKey = event => { if (event.key === 'Escape') done(); };
   const done = () => { document.removeEventListener('keydown', onKey); removeEventListener('hashchange', done); overlay.remove(); setTheme(before); };
   close.addEventListener('click', done);
@@ -108,7 +105,7 @@ function skyMapSection(count, fresh) {
     art(map.markup, 'map-art'), ...spots.nodes, ...doors);
   box.addEventListener('click', spots.hide);
   box.addEventListener('keydown', event => { if (event.key === 'Escape') spots.hide(); });
-  return h('section', {class: 'sky'},
+  return h('section', {class: 'sky', 'data-v': now.key},
     h('div', {class: 'hud'},
       art(ringSvg(done, goal), 'ring-box'),
       h('div', {class: 'hud-text'},
@@ -134,20 +131,6 @@ function building(state) {
     h('p', {class: 'note'}, ...phrases('每天記一筆，', '寶寶就蓋 1 個章')));
 }
 
-/** 地圖上只畫前三村的小島；第 4 座以後完工的浮島列在這裡 */
-function moreVillages(current) {
-  if (current <= 5) return current === 5 ? list([4]) : null;
-  return list(Array.from({length: current - 4}, (_, i) => current - 1 - i));
-  function list(villages) {
-    return h('section', {class: 'card'}, h('h2', null, '完工的村子'),
-      h('ul', {class: 'past'}, villages.map(v => {
-        const open = h('button', {type: 'button', class: 'btn'}, '進去看');
-        open.addEventListener('click', () => openVillage(doneIsland(v)));
-        return h('li', null, h('strong', null, villageTitle(v)), open);
-      })));
-  }
-}
-
 /** 這支手機上次看到幾樣風景；比上次多就回傳新那樣的序號（播一次動畫），否則 null */
 export function takeFresh(owner, count) {
   const {village, housesDone} = cityState(count);
@@ -162,12 +145,13 @@ export function takeFresh(owner, count) {
 /** count＝目前累積的建材數；fresh＝剛拿到的風景序號（有的話捲過去播動畫） */
 export function renderCity(el, count, {fresh = null} = {}) {
   const state = cityState(count);
-  setTheme(villageLook(state.village).key);
+  const theme = villageLook(state.village).key;
+  setTheme(theme);
   el.replaceChildren(...[
-    h('div', {class: 'city-head'}, h('h1', null, '我的城市'), musicButton()),
+    h('h1', null, '我的城市'),
+    musicButton(),
     skyMapSection(count, fresh),
     building(state),
-    moreVillages(state.village),
   ].filter(Boolean));
   if (fresh !== null) setTimeout(() => el.querySelector('.focus-spot')?.scrollIntoView({block: 'center', behavior: 'smooth'}), 60);
 }

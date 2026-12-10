@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {cityState, islands, PARTS} from '../assets/city.js';
+import {cityState, islands, PARTS, VILLAGES} from '../assets/city.js';
 import {celebrationKind, hudText, siteText} from '../assets/city-view.js';
 import {houseSvg, skyMapSvg, skyMap, villageMap, houseVariant, SHAPES} from '../assets/art.js';
+import {themeOf} from '../assets/music.js';
 
 test('拿到建材後放哪一種慶祝', () => {
   const kind = n => celebrationKind(cityState(n));
@@ -23,23 +24,16 @@ const map = n => skyMapSvg(islands(n));
 const count = (text, part) => text.split(part).length - 1;
 
 // 舊規則「第 1 村完成前不提第 2 村」已取消：第 2、3 村一開始就是霧裡的剪影＋鎖
-test('還沒解鎖的村子：霧裡剪影＋鎖＋解鎖條件', () => {
-  const m0 = map(0);
-  assert.equal(count(m0, 'class="mist"'), 2);
-  assert.ok(m0.includes('第 2 村・江南水鄉') && m0.includes('蓋完徽派山村 13 間就解鎖'));
-  assert.ok(m0.includes('第 3 村・雪山櫻花村') && m0.includes('蓋完江南水鄉 13 間就解鎖'));
-  const m91 = map(91);
-  assert.equal(count(m91, 'class="mist"'), 1);
-  assert.ok(m91.includes('13 間全部完工') && m91.includes('江南水鄉 0/13'));
-  assert.equal(count(map(182), 'class="mist"'), 0);
+test('一次只露一個鎖著的村子', () => {
+  for (const n of [0, 91, 182, 700]) assert.equal(count(map(n), 'class="mist"'), 1, String(n));
+  assert.ok(map(0).includes('第 2 村・雪山櫻花村') && !map(0).includes('愛琴海'));
 });
 
-test('三村都完工後：三座小島都完工，大島是第 4 座，繼續算', () => {
-  const m = map(301);
-  assert.equal(count(m, 'class="mist"'), 0);
-  assert.equal(count(m, '全部完工'), 3);
-  assert.ok(m.includes('徽派山村 4/13'));
-  assert.ok(map(273 + 91 * 2).includes('還有 2 座完工浮島'));
+test('完工的村子一層層往下疊，沒有上限', () => {
+  const m = map(91 * 11);
+  assert.equal(count(m, '間完工'), 11);
+  assert.ok(m.includes('阿爾卑斯 0/13'));
+  assert.ok(skyMap(islands(91 * 5)).height > skyMap(islands(91 * 4)).height);
 });
 
 test('施工中那間有標示', () => {
@@ -57,15 +51,13 @@ test('手機效能：地圖不用 filter，圖形數有上限', () => {
 });
 
 test('總覽文字照實際', () => {
-  assert.deepEqual(hudText(67), {line: ['完工 9 / 39 間・', '村莊 1 / 3'], sub: ['下面還有 2 座浮島', '在霧裡']});
-  assert.deepEqual(hudText(91), {line: ['完工 13 / 39 間・', '村莊 2 / 3'], sub: ['下面還有 1 座浮島', '在霧裡']});
-  assert.deepEqual(hudText(182), {line: ['完工 26 / 39 間・', '村莊 3 / 3'], sub: ['最後一座浮島，', '加油！']});
-  assert.deepEqual(hudText(301), {line: ['完工 43 / 52 間・', '第 4 座浮島'], sub: ['三座村莊都完工了，', '繼續蓋新浮島']});
+  assert.deepEqual(hudText(67), {line: ['完工 9 / 156 間・', '第 1 村'], sub: ['第 1 年・', '中國徽派山村']});
+  assert.deepEqual(hudText(91 * 4), {line: ['完工 52 / 156 間・', '第 5 村'], sub: ['第 2 年・', '荷蘭風車花田']});
 });
 
 test('工地卡文字', () => {
   assert.deepEqual(siteText(cityState(67)), {name: '油坊', head: ['第 1 村・徽派山村', '・第 10 間　4／7'], next: ['下一塊是「大門」，', '再記 3 天就完工']});
-  assert.deepEqual(siteText(cityState(91)), {name: '酒樓', head: ['第 2 村・江南水鄉', '・第 1 間　0／7'], next: ['下一塊是「地基」，', '再記 7 天就完工']});
+  assert.deepEqual(siteText(cityState(91)), {name: '溫泉旅館', head: ['第 2 村・雪山櫻花村', '・第 1 間　0／7'], next: ['下一塊是「地基」，', '再記 7 天就完工']});
   assert.deepEqual(siteText(cityState(97)).next, ['下一塊是「煙囪」，', '再記 1 天就完工']);
 });
 
@@ -92,20 +84,19 @@ test('地圖上可以點的屋子：完工的＋施工中那間', () => {
   assert.ok(spots.every(s => s.x - 39 >= 0 && s.x + 39 <= width && s.y < height));
 });
 
-test('每村風景不一樣，隨棟數解鎖，新村子重新蓋', () => {
-  const names = n => [...map(n).matchAll(/data-feature="([^"]+)"/g)].map(m => m[1]);
-  assert.equal(names(7).length, 0);
-  assert.equal(names(14).length, 1);
-  assert.equal(names(91).length, 0);
-  const full = [0, 1, 2].map(v => villageMap({...islands(273)[v]}).markup);
-  const sets = full.map(m => [...m.matchAll(/data-feature="([^"]+)"/g)].map(x => x[1]));
-  assert.deepEqual(sets.map(s => s.length), [8, 8, 8]);
-  assert.equal(new Set(sets.flat()).size, 24);
+test('12 村風景都不一樣，隨棟數解鎖', () => {
+  const names = markup => [...markup.matchAll(/data-feature="([^"]+)"/g)].map(m => m[1]);
+  assert.equal(names(map(7)).length, 0);
+  assert.equal(names(map(14)).length, 1);
+  const sets = VILLAGES.map(v => names(villageMap({village: 1, key: v.key, name: v.name, size: 13, housesDone: 13, partsDone: 0}).markup));
+  assert.ok(sets.every(s => s.length === 8));
+  assert.ok(new Set(sets.flat()).size >= 90);
+  assert.equal(new Set(VILLAGES.map(v => JSON.stringify(themeOf(v.key)))).size, 12);
 });
 
 test('完工的村子可以點進去，裡面是全套風景', () => {
   const {doors} = skyMap(islands(182));
-  assert.deepEqual(doors.map(d => d.island.village), [1, 2]);
+  assert.deepEqual(doors.map(d => d.island.village), [2, 1]);
   assert.equal(skyMap(islands(0)).doors.length, 0);
   for (const {island} of doors) {
     const view = villageMap(island);

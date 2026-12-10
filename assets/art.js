@@ -41,7 +41,19 @@ const PALETTE = {
     accents: ['#E0412F', '#3F6FA8', '#2F8F6A', '#E58F2A', '#A0479B', '#C9A227']},
   sk: {wall: '#F6E7CF', shade: '#E2CBA6', tile: '#FFFFFF', tileLine: '#E2CBA6', beam: '#8A5636', base: '#B8AFA3', door: '#8A5636', pane: 'var(--glass)', bar: '#FFFFFF',
     accents: SKC},
+  gr: {roof: 'dome', wall: '#FFFFFF', shade: '#DCE6F0', tile: '#2E6FC4', tileLine: '#7FAEE6', beam: '#2E6FC4', base: '#C9C4BA', door: '#2E6FC4', pane: '#7FB8E8', bar: '#FFFFFF', accents: ['#2E6FC4', '#1F8FB8', '#2E6FC4', '#D8567A', '#2E6FC4', '#1F8FB8']},
+  ma: {roof: 'flat', wall: '#D98A5B', shade: '#B96C43', tile: '#A85A36', tileLine: '#E7B48D', beam: '#7A3E2A', base: '#B07A52', door: '#1F7A78', pane: '#2E4A52', bar: '#F2D2A8', accents: ['#1F7A78', '#C2473A', '#D9A33A', '#6A4C93', '#1F7A78', '#C2473A']},
+  nl: {roof: 'step', wall: '#B9533F', shade: '#98402F', tile: '#4B4E57', tileLine: '#F4EBDD', beam: '#F4EBDD', base: '#8F887D', door: '#2F5D46', pane: '#CFE3EC', bar: '#FFFFFF', accents: ['#2F5D46', '#E2862F', '#2E5E8C', '#7A2E3A', '#E2862F', '#2F5D46']},
+  no: {roof: 'gable', wall: '#C0392F', shade: '#9E2C24', tile: '#333A45', tileLine: '#FFFFFF', beam: '#FFFFFF', base: '#6E5A4A', door: '#F4EBDD', pane: '#FFD879', bar: '#FFFFFF', accents: ['#1F4E79', '#E0A82E', '#2F6B4F', '#1F4E79', '#E0A82E', '#2F6B4F']},
+  th: {roof: 'tier', wall: '#FFF3D6', shade: '#E8D2A0', tile: '#D9482F', tileLine: '#F6C453', beam: '#C9962A', base: '#C9A86A', door: '#8A2E22', pane: '#F6C453', bar: '#8A2E22', accents: ['#1F8F6A', '#D9482F', '#E58F2A', '#1F8F6A', '#A0347A', '#D9482F']},
+  fr: {roof: 'hip', wall: '#EFD9AE', shade: '#D8BC88', tile: '#C4693F', tileLine: '#E39A72', beam: '#9A6A43', base: '#B5A58C', door: '#6F7FB5', pane: '#BFD4E4', bar: '#FFFFFF', accents: ['#7B5EA7', '#6F7FB5', '#5E8C6A', '#7B5EA7', '#C4693F', '#6F7FB5']},
+  mx: {roof: 'flat', wall: '#F2A93B', shade: '#D88A1E', tile: '#E0457B', tileLine: '#FFE08A', beam: '#1F9E9A', base: '#B07A52', door: '#1F9E9A', pane: '#5B3A8E', bar: '#FFE08A', accents: ['#E0457B', '#1F9E9A', '#7B3FA0', '#E2503E', '#3A7BD5', '#4FAE57'],
+    walls: ['#F2A93B', '#E0617F', '#4FB8B0', '#F4D35E', '#9C7AD0', '#EF7D57']},
+  kr: {roof: 'hanok', wall: '#FBF4E4', shade: '#C9A97A', tile: '#3F4650', tileLine: '#8A93A0', beam: '#6E4528', base: '#9C948A', door: '#6E4528', pane: '#EFE3C4', bar: '#6E4528', accents: ['#B8362B', '#2F6B5F', '#2E4E8C', '#D9902F', '#B8362B', '#2F6B5F']},
+  ch: {roof: 'chalet', wall: '#B9804F', shade: '#9A6537', tile: '#5B3A28', tileLine: '#8A5A3C', beam: '#F4EBDD', base: '#C9C4BA', door: '#5B3A28', pane: '#FFE3A0', bar: '#FFFFFF', accents: ['#D0342C', '#2F6B4F', '#D0342C', '#2E5E8C', '#D0342C', '#2F6B4F']},
 };
+/** 屋頂比較高的樣式：招牌與煙囪要跟著往上 */
+const TALL = ['dome', 'step', 'gable', 'tier'];
 
 /** 屋型：單層、兩層、帶院子、閣樓、寬屋、塔樓 */
 export const SHAPES = ['單層', '兩層', '帶院子', '閣樓', '寬屋', '塔樓'];
@@ -63,12 +75,13 @@ export function houseVariant(i) {
 }
 
 function layout(key, i) {
-  const V = houseVariant(i), G = GEOM[V.shape], P = PALETTE[key] ?? PALETTE.hui;
+  const V = houseVariant(i), G = GEOM[V.shape], base = PALETTE[key] ?? PALETTE.hui;
+  const P = base.walls ? {...base, wall: base.walls[(i * 5 + 1) % base.walls.length]} : base;
   const x0 = G.cx - G.hw, x1 = G.cx + G.hw, wy = -11 - G.h;
-  const roofTop = key === 'sk' ? wy - G.rh - 14 : wy - G.rh;
+  const roofTop = key === 'sk' || TALL.includes(P.roof) ? wy - G.rh - 14 : wy - G.rh;
   const right = G.tower ? G.tower.x + G.tower.hw + 4 : G.yard ? G.yard[1] + 4 : x1 + 8;
   const sideRight = !G.tower && !G.yard; // 樹、酒桶放右邊；右邊有塔樓或院子時放左邊
-  const chimX = G.cx - G.hw * .45, chimTop = key === 'sk' ? wy - G.rh - 12 : roofTop - 4; // 雪山屋頂比較陡，煙囪要更高才露得出來
+  const chimX = G.cx - G.hw * .45, chimTop = key === 'sk' ? wy - G.rh - 12 : TALL.includes(P.roof) ? wy - G.rh - 8 : roofTop - 4; // 雪山屋頂比較陡，煙囪要更高才露得出來
   return {V, G, P, key, i, x0, x1, wy, roofTop, chimX, chimTop, fx0: x0 - 8, fx1: right, accent: P.accents[V.accent], sideRight};
 }
 
@@ -94,9 +107,47 @@ function door({G, P, V, key, accent}) {
   return `<path class="ol" d="M${cx - 9} -11V-27a9 9 0 0 1 18 0V-11Z" fill="${fill}"/><circle cx="${cx + 4}" cy="-19" r="1.6" fill="#F6C453"/>`;
 }
 
-/** 村子的屋頂語彙：徽派黑瓦＋馬頭牆、江南翹簷、雪山彩色斜頂積雪 */
+const tri = (d, fill) => `<path class="ol" d="${d}" fill="${fill}"/>`;
+const ROOFS = {
+  // 希臘：平頂矮牆＋藍色圓頂
+  dome: ({P, accent, x0, x1, cx, wy, rh}) => { const r = Math.min((x1 - x0) * .36, rh + 8);
+    return R(x0 - 3, wy - 6, x1 - x0 + 6, 9, 3, P.wall) + tri(`M${cx - r} ${wy - 6}A${r} ${r} 0 0 1 ${cx + r} ${wy - 6}Z`, accent)
+      + `<path d="M${cx} ${wy - 6 - r}v-9M${cx - 4} ${wy - 11 - r}h8" stroke="${O}" stroke-width="2.5"/>`; },
+  // 摩洛哥、墨西哥：平屋頂＋垛口
+  flat: ({P, accent, x0, x1, wy}) => { let teeth = '';
+    for (let x = x0 - 3; x < x1 - 6; x += 13) teeth += R(x, wy - 15, 9, 10, 1.5, P.wall);
+    return teeth + R(x0 - 6, wy - 7, x1 - x0 + 12, 10, 2, P.tile) + `<path d="M${x0 - 1} ${wy - 2}h${x1 - x0 + 2}" stroke="${accent}" stroke-width="3" stroke-dasharray="5 4"/>`; },
+  // 荷蘭：階梯山牆
+  step: ({P, x0, x1, cx, wy, rh}) => { const w = (x1 - x0) / 2, s = (rh + 14) / 3;
+    return tri(`M${x0 - 2} ${wy + 2}V${wy - s}H${cx - w * .66}V${wy - s * 2}H${cx - w * .33}V${wy - s * 3}H${cx + w * .33}V${wy - s * 2}H${cx + w * .66}V${wy - s}H${x1 + 2}V${wy + 2}Z`, P.wall)
+      + `<path d="M${cx - w * .33} ${wy - s * 3 + 2}h${w * .66}M${cx - w * .66} ${wy - s * 2 + 2}h${w * .33}M${cx + w * .33} ${wy - s * 2 + 2}h${w * .33}" stroke="${P.tileLine}" stroke-width="4"/>`
+      + `<circle class="ol" cx="${cx}" cy="${wy - s * 1.3}" r="5.5" fill="${P.pane}"/>`; },
+  // 挪威：白邊尖屋頂
+  gable: ({P, accent, x0, x1, cx, wy, rh}) => tri(`M${x0 - 8} ${wy + 3}L${cx} ${wy - rh - 14}L${x1 + 8} ${wy + 3}Z`, P.tile)
+    + `<path d="M${x0 - 3} ${wy - 1}L${cx} ${wy - rh - 9}L${x1 + 3} ${wy - 1}" fill="none" stroke="${P.tileLine}" stroke-width="4"/><circle class="ol" cx="${cx}" cy="${wy - rh * .45}" r="5" fill="${accent}"/>`,
+  // 泰國：層層金邊尖頂
+  tier: ({P, x0, x1, cx, wy, rh}) => { const w = (x1 - x0) / 2, h = (rh + 14) / 2.4;
+    return [0, 1, 2].map(k => { const hw = w * (1 - k * .28) + 8, y = wy + 2 - k * h * .75;
+      return tri(`M${cx - hw - 6} ${y - 7}Q${cx - hw + 2} ${y} ${cx - hw + 6} ${y}L${cx} ${y - h - 4}L${cx + hw - 6} ${y}Q${cx + hw - 2} ${y} ${cx + hw + 6} ${y - 7}L${cx + hw - 2} ${y + 2}H${cx - hw + 2}Z`, P.tile)
+        + `<path d="M${cx - hw + 4} ${y}h${hw * 2 - 8}" stroke="${P.tileLine}" stroke-width="3"/>`; }).join('')
+      + `<path d="M${cx} ${wy - rh - 14}v-14" stroke="#F6C453" stroke-width="4" stroke-linecap="round"/>`; },
+  // 法國：紅陶瓦四坡頂
+  hip: ({P, x0, x1, cx, wy, rh}) => tri(`M${x0 - 9} ${wy + 2}L${x0 + 12} ${wy - rh}H${x1 - 12}L${x1 + 9} ${wy + 2}Z`, P.tile)
+    + `<path d="M${x0 - 2} ${wy - 5}H${x1 + 2}M${x0 + 5} ${wy - rh * .6}H${x1 - 5}" stroke="${P.tileLine}" stroke-width="3" stroke-dasharray="7 3"/>`
+    + R(cx - 7, wy - rh * .75, 14, 12, 6, P.wall),
+  // 韓國：大弧線黑瓦、兩端上揚
+  hanok: ({P, x0, x1, cx, wy, rh}) => tri(`M${x0 - 17} ${wy - 9}Q${x0 - 4} ${wy + 3} ${x0 + 10} ${wy + 1}H${x1 - 10}Q${x1 + 4} ${wy + 3} ${x1 + 17} ${wy - 9}Q${x1 - 4} ${wy - 9} ${x1 - 8} ${wy - rh}Q${cx} ${wy - rh + 9} ${x0 + 8} ${wy - rh}Q${x0 + 4} ${wy - 9} ${x0 - 17} ${wy - 9}Z`, P.tile)
+    + `<path d="M${x0 + 3} ${wy - 4}H${x1 - 3}" stroke="${P.tileLine}" stroke-width="4" stroke-dasharray="3 5"/>`,
+  // 瑞士：寬屋簷木屋，簷下紅花
+  chalet: ({P, accent, x0, x1, cx, wy, rh}) => tri(`M${x0 - 18} ${wy + 5}L${cx} ${wy - rh - 4}L${x1 + 18} ${wy + 5}L${x1 + 14} ${wy + 10}L${cx} ${wy - rh + 7}L${x0 - 14} ${wy + 10}Z`, P.tile)
+    + tri(`M${x0} ${wy}L${cx} ${wy - rh + 8}L${x1} ${wy}Z`, P.shade) + `<circle class="ol" cx="${cx}" cy="${wy - rh * .35}" r="4.5" fill="${P.pane}"/>`
+    + `<path d="M${x0 + 2} ${wy + 6}H${x1 - 2}" stroke="${accent}" stroke-width="5" stroke-linecap="round" stroke-dasharray="1 8"/>`,
+};
+
+/** 村子的屋頂語彙：徽派黑瓦＋馬頭牆、江南翹簷、雪山彩色斜頂積雪，其餘各國見 ROOFS */
 function roofOver(L, x0, x1, wy, rh) {
   const {key, P, accent} = L, cx = (x0 + x1) / 2;
+  if (P.roof) return ROOFS[P.roof]({P, accent, x0, x1, cx, wy, rh});
   if (key === 'jn') {
     const curl = `<path class="ol" d="M${x0 - 6} ${wy}Q${x0 - 16} ${wy} ${x0 - 21} ${wy - 10}Q${x0 - 12} ${wy - 5} ${x0} ${wy - 7}Z" fill="${P.tile}"/>`;
     return `${curl}<g transform="translate(${2 * cx} 0) scale(-1 1)">${curl}</g><path class="ol" d="M${x0 - 10} ${wy + 1}L${x0 + 4} ${wy - rh}H${x1 - 4}L${x1 + 10} ${wy + 1}Z" fill="${P.tile}"/>`
@@ -132,7 +183,7 @@ const PIECES = [
         + `<rect class="ol" x="${x0}" y="${wy}" width="${w}" height="${G.h + 2}" rx="5" fill="none"/>`;
     } else {
       g += R(x0, wy, w, G.h + 2, 6, P.wall);
-      g += key === 'sk' ? `<path d="M${x0 + 2} ${wy + 10}h${w - 4}M${x0 + 2} ${wy + 20}h${w - 4}M${x0 + 2} ${wy + 30}h${w - 4}" stroke="${P.shade}" stroke-width="2"/>`
+      g += key === 'sk' || key === 'ch' || key === 'no' ? `<path d="M${x0 + 2} ${wy + 10}h${w - 4}M${x0 + 2} ${wy + 20}h${w - 4}M${x0 + 2} ${wy + 30}h${w - 4}" stroke="${P.shade}" stroke-width="2"/>`
         : `<path d="M${x0 + 2.5} -19h${w - 5}v6h${-(w - 5)}z" fill="${P.shade}"/>`;
     }
     return g;
@@ -169,6 +220,7 @@ const PIECES = [
   },
   L => {
     const x = L.chimX, top = L.chimTop;
+    if (['dome', 'tier', 'step'].includes(L.P.roof)) return '';
     return R(x - 5, top, 10, L.wy - top, 2, L.key === 'hui' ? '#A8A196' : L.key === 'jn' ? '#B9B1A4' : '#C0674E') + R(x - 7, top - 4, 14, 6, 2, L.key === 'sk' ? '#FFFFFF' : '#3E434C');
   },
 ];
@@ -347,11 +399,84 @@ const stoneLamp = (x, y) => at(x, y, shape('M-10 0v-5h20v5z', '#B5AEA2') + shape
 const stringLights = (x, y) => at(x, y, ln('M-48-30q48 26 96 0') + [[-34, -22], [-18, -18], [0, -16], [18, -18], [34, -22]]
   .map(([px, py], i) => dot(px, py, 4.5, ['#E2604E', '#F7D23E', '#4FAE84', '#4F8FD6', '#9C6ADE'][i])).join(''));
 
+
+// ---------- 其他國家的風景 ----------
+
+const trunk = (h, c = '#8A5636') => ln(`M0 0v${-h}`, O, 7) + ln(`M0 0v${-h}`, c, 4);
+const crown = (cs, fill) => blob(cs, fill, 2.5);
+const strings = colors => (x, y) => at(x, y, ln('M-48-30q48 26 96 0') + [[-34, -22], [-18, -18], [0, -16], [18, -18], [34, -22]]
+  .map(([px, py], i) => shape(`M${px - 5} ${py - 3}h10l-5 11z`, colors[i % colors.length], 1.8)).join(''));
+const pool = fill => (x, y) => at(x, y, oval(0, -9, 32, 13, fill) + ln('M-16-10q6-4 12 0t12 0', '#FFFFFF', 2));
+const patch = (leaf, head) => (x, y) => at(x, y, [-13, -4, 5, 14].map((dx, i) => ln(`M${dx} 0v${i % 2 ? -14 : -10}`, leaf, 3) + dot(dx, i % 2 ? -17 : -13, 5, head[i % head.length])).join(''));
+const flatBridge = (deck, rail) => (x, y) => at(x, y, shape('M-28 0v-8q28-14 56 0v8q-28-12-56 0z', deck) + ln('M-22-8v-10M0-13v-10M22-8v-10M-24-18q24-12 48 0', rail, 3));
+// 希臘
+const olive = (x, y) => at(x, y, trunk(18) + crown([[0, -28, 11], [-10, -22, 8], [10, -23, 8]], '#9DB48A') + [[-6, -26], [7, -30], [3, -20]].map(([px, py]) => dot(px, py, 2.2, '#4B5A3A')).join(''));
+const windmillWhite = (x, y) => at(x, y, shape('M-12 0l3-30h18l3 30z', '#FFFFFF') + shape('M-12-30q12-18 24 0z', '#2E6FC4') + ln('M-20-52l40 36M20-52l-40 36') + dot(0, -34, 3, '#8A5636'));
+const bell = (x, y) => at(x, y, shape('M-18 0v-30q18-18 36 0v30h-9v-22q-9-10-18 0v22z', '#FFFFFF') + shape('M-6-26q6-12 12 0z', '#F6C453', 1.8) + ln('M0-44v-8M-4-49h8'));
+const sailboat = (x, y) => at(x, y, shape('M-24-8h48q-6 10-14 10h-20q-8 0-14-10z', '#2E6FC4') + ln('M0-8v-36') + shape('M2-42q22 14 20 30h-20z', '#FFFFFF') + shape('M-2-38q-16 14-16 26h16z', '#E2604E'));
+const bougain = (x, y) => at(x, y, shape('M-9 0l-3-12h24l-3 12z', '#C4693F') + crown([[0, -22, 10], [-9, -16, 7], [9, -17, 7]], '#E0457B'));
+// 摩洛哥
+const palm = (x, y) => at(x, y, ln('M0 0q6-18 0-34', O, 8) + ln('M0 0q6-18 0-34', '#B9834F', 5) + [-1, 1].map(d => shape(`M0-34q${d * 16}-12 ${d * 24} 6q${-d * 12}-8 ${-d * 24}-6zM0-34q${d * 8}-18 ${d * 22}-12q${-d * 14} 0 ${-d * 22} 12z`, '#4F9A56', 2)).join('') + dot(-4, -30, 3, '#C4693F') + dot(4, -30, 3, '#C4693F'));
+const archGate = (x, y) => at(x, y, shape('M-22 0v-40h44v40h-10v-20q0-14-12-18q-12 4-12 18v20z', '#D98A5B') + ln('M-22-40h44', '#1F7A78', 5) + ln('M-18-46h6M-3-46h6M12-46h6', '#1F7A78', 5));
+const camel = (x, y) => at(x, y, ln('M-14 0v-14M-6 0v-14M8 0v-14M16 0v-14', '#B9834F', 4) + shape('M-20-14q0-12 10-12q6-14 14 0q14 0 16 10v2z', '#D9A86A') + ln('M17-18q8-2 8-16', '#D9A86A', 7) + oval(28, -36, 7, 5, '#D9A86A') + dot(29, -37, 1.3, O));
+const tent = (x, y) => at(x, y, shape('M-28 0l28-34l28 34z', '#C2473A') + shape('M-8 0l8-20l8 20z', '#4A2A22') + ln('M-18-12h36', '#F6C453', 4) + ln('M0-34v-10') + shape('M0-44l12 4l-12 4z', '#1F7A78', 1.8));
+const jars = (x, y) => at(x, y, [[-12, 10], [3, 14], [16, 8]].map(([dx, r], i) => shape(`M${dx - 4} ${-r * 2}h8v3q8 4 4 ${r}q-2 6-8 6t-8-6q-4-${r - 4} 4-${r}z`, ['#1F7A78', '#C4693F', '#D9A33A'][i], 2)).join(''));
+// 荷蘭
+const poplar = (x, y) => at(x, y, trunk(10) + shape('M0-46q14 16 8 34h-16q-6-18 8-34z', '#5E9A4A'));
+const dutchMill = (x, y) => at(x, y, shape('M-15 0l5-32h20l5 32z', '#F2E3C6') + shape('M-11-32q11-14 22 0z', '#7A2E3A') + shape('M0-36l-20-18l7-7zM0-36l18-20l7 7zM0-36l20 18l-7 7zM0-36l-18 20l-7-7z', '#FFFFFF', 2) + dot(0, -36, 3.5, '#8A5636') + shape('M-5 0v-9a5 5 0 0 1 10 0v9z', '#2F5D46', 1.8));
+const bike = (x, y) => at(x, y, [-14, 14].map(cx => `<circle cx="${cx}" cy="-10" r="10" fill="none" stroke="${O}" stroke-width="3"/>`).join('') + ln('M-14-10l10-14h14l4 14h-18l10-18M8-24l2-6h6', '#E2862F', 3) + shape('M-8-28h10v4h-10z', '#7A2E3A', 1.5));
+const cow = (x, y) => at(x, y, ln('M-12 0v-9M12 0v-9', O, 5) + shape('M-20-26h32q6 0 6 8v4q0 6-6 6h-28q-6 0-6-8z', '#FFFFFF') + shape('M-12-24q10-3 12 6q-8 6-12-6z', '#3E3A3A', 1) + oval(20, -26, 9, 8, '#FFFFFF') + oval(22, -23, 6, 4, '#F7B9CB') + dot(18, -29, 1.4, O) + dot(24, -29, 1.4, O));
+// 挪威
+const pine = (x, y) => at(x, y, trunk(8) + shape('M-13-8l13-16l13 16zM-11-18l11-15l11 15zM-8-29l8-14l8 14z', '#2F6B4F') + ln('M-4-37l4-6l4 6', '#FFFFFF', 3));
+const dock = (x, y) => at(x, y, shape('M-28-8h56v6h-56z', '#9A6A43') + ln('M-22-2v8M0-2v8M22-2v8M-22-8v-8M22-8v-8', O, 4));
+const ice = (x, y) => at(x, y, oval(0, -5, 32, 9, 'var(--water)') + shape('M-20-6l10-22l8 10l7-16l13 28z', '#FFFFFF') + ln('M-10-28l3 18M5-34l2 22', '#BFD9EA', 2));
+const longship = (x, y) => at(x, y, shape('M-30-14q4 16 18 16h26q12 0 16-18l-10 8h-42z', '#8A5636') + ln('M0-8v-36') + shape('M-16-42h32v26h-32z', '#F4EBDD') + ln('M-7-42v26M7-42v26', '#C0392F', 5) + ln('M30-16q6-8-2-14', O, 3));
+const reindeer = (x, y) => at(x, y, ln('M-10 0v-12M-3 0v-12M8 0v-12M14 0v-12', O, 3.5) + oval(2, -18, 17, 9, '#A9784F') + oval(19, -31, 7, 7, '#A9784F') + ln('M17-37q-4-10-10-9M15-42l-2-6M23-37q4-10 10-9M25-42l2-6', '#7A5130', 2.5) + dot(23, -29, 2.5, '#E2503E'));
+const woodStack = (x, y) => at(x, y, [[-12, -6], [0, -6], [12, -6], [-6, -16], [6, -16], [0, -26]].map(([px, py]) => dot(px, py, 6, '#C99A62') + dot(px, py, 2, '#8A5636')).join(''));
+// 泰國
+const banana = (x, y) => at(x, y, trunk(20, '#7FAE45') + [[-18, -34], [18, -36], [-8, -46], [10, -48]].map(([px, py]) => shape(`M0-18Q${px - 6} ${py} ${px} ${py}Q${px + 6} ${py + 12} 0-18z`, '#5FAF52', 2)).join(''));
+const stupa = (x, y) => at(x, y, shape('M-18 0v-7h36v7z', '#E8D2A0') + shape('M-13-7q0-22 13-24q13 2 13 24z', '#F6C453') + shape('M-5-31l5-24l5 24z', '#F6C453') + dot(0, -55, 2.5, '#FFFFFF'));
+const elephant = (x, y) => at(x, y, ln('M-13 0v-12M-3 0v-12M9 0v-12', '#9AA4B0', 8) + oval(-3, -22, 19, 14, '#9AA4B0') + oval(15, -27, 11, 11, '#9AA4B0') + ln('M23-22q6 8 2 18q-2 5 4 4', '#9AA4B0', 6) + oval(11, -27, 6, 8, '#B9C2CC') + dot(20, -30, 1.5, O) + shape('M-14-34h20l-3 12h-14z', '#D9482F', 1.8));
+const longtail = (x, y) => at(x, y, shape('M-30-12q10 14 30 14t32-22q-14 12-32 12t-30-4z', '#8A5636') + ln('M26-16l6-12', '#E2503E', 4) + ln('M-8-10v-14M8-10v-14', O, 2.5) + shape('M-14-22q14-12 28 0z', '#D9482F') + dot(-2, -12, 4, '#F6C453') + dot(7, -12, 4, '#5FAF52'));
+const lotusGold = (x, y) => at(x, y, oval(0, -4, 16, 5, '#6FA85C') + shape('M0-6q-16-4-14-18q10 4 14 18q4-14 14-18q2 14-14 18z', '#F58FA8', 2) + shape('M0-6q-9-12 0-24q9 12 0 24z', '#FDE3EA', 2));
+// 法國
+const cypress = (x, y) => at(x, y, trunk(6) + shape('M0-52q12 22 7 46h-14q-5-24 7-46z', '#3F6B4A'));
+const lavender = (x, y) => at(x, y, [-16, -8, 0, 8, 16].map(dx => ln(`M${dx} 0v-9`, '#5E8C4A', 2.5) + ln(`M${dx} -10v-12`, '#8B6BC4', 5)).join(''));
+const fountain = (x, y) => at(x, y, oval(0, -6, 28, 10, 'var(--water)') + shape('M-4-6v-18h8v18z', '#DDD6C8') + oval(0, -25, 13, 5, '#DDD6C8') + ln('M0-30q-14-14-18 8M0-30q14-14 18 8', '#7FC4DC', 2.5));
+const balloon = (x, y) => at(x, y, shape('M0-52c-20 0-22 26-4 38h8c18-12 16-38-4-38z', '#E8A0B8') + ln('M0-52q-9 18-2 38M0-52q9 18 2 38', '#7B5EA7', 3) + ln('M-4-14l1 8M4-14l-1 8', O, 1.5) + shape('M-5-6h10v7h-10z', '#9A6A43', 1.8));
+const grapes = (x, y) => at(x, y, ln('M-20 0v-24M20 0v-24M-22-22h44', '#9A6A43', 3) + [-9, 9].map(dx => [[-4, -16], [4, -16], [0, -10]].map(([px, py]) => dot(px + dx, py, 4, '#7B5EA7')).join('') + shape(`M${dx - 6}-21q6-7 12 0q-6 5-12 0z`, '#5FAF52', 1.5)).join(''));
+// 墨西哥
+const cactus = (x, y) => at(x, y, ln('M0 0v-38M0-18h-11v-14M0-24h11v-12', O, 11) + ln('M0 0v-38M0-18h-11v-14M0-24h11v-12', '#4FA564', 7) + dot(0, -40, 3.5, '#E0457B'));
+const pinata = (x, y) => at(x, y, ln('M-20 0v-46h26v8', '#8A5636', 4) + shape('M6-38l5 8l10-1l-6 8l6 8l-10-1l-5 8l-5-8l-10 1l6-8l-6-8l10 1z', '#E0457B') + dot(6, -22, 5, '#1F9E9A'));
+const kiosk = (x, y) => at(x, y, shape('M-24 0v-9h48v9z', '#1F9E9A') + ln('M-17-9v-20M0-9v-20M17-9v-20', '#E0457B', 4) + shape('M-29-29q29-28 58 0z', '#F4D35E') + dot(0, -46, 3.5, '#E2503E'));
+const guitar = (x, y) => at(x, y, oval(0, -12, 13, 12, '#D9902F') + oval(0, -28, 9, 8, '#D9902F') + dot(0, -14, 4, '#4A2A22') + ln('M0-34v-18', '#8A5636', 5) + shape('M-4-58h8v7h-8z', '#4A2A22', 1.5));
+// 韓國
+const maple = (x, y) => at(x, y, trunk(18) + crown([[0, -31, 12], [-12, -24, 9], [12, -24, 9], [0, -40, 8]], '#E2603A') + [[-7, -30], [6, -36], [10, -23]].map(([px, py]) => dot(px, py, 2.5, '#F6C453')).join(''));
+const onggi = (x, y) => at(x, y, [[-17, 0, 1], [3, 0, 1.25], [20, 0, .85]].map(([dx, dy, k]) => `<g transform="translate(${dx} ${dy}) scale(${k})">${shape('M-7-18h14q8 6 3 14q-3 4-10 4t-10-4q-5-8 3-14z', '#7A4A2C', 2)}${shape('M-9-23h18v5h-18z', '#4A2A22', 2)}</g>`).join(''));
+const jeongja = (x, y) => at(x, y, shape('M-22-8h44v6h-44z', '#9A6A43') + ln('M-17-2v4M17-2v4M-15-8v-18M15-8v-18', '#B8362B', 4) + shape('M-32-30q14 4 18-14h28q4 18 18 14q-8 8-14 6h-36q-6 2-14-6z', '#3F4650'));
+const jangseung = (x, y) => at(x, y, [-10, 10].map((dx, i) => shape(`M${dx - 6} 0v-34q6-8 12 0v34z`, '#B9834F') + dot(dx - 2.5, -27, 1.8, O) + dot(dx + 2.5, -27, 1.8, O) + ln(`M${dx - 3}-18h6`, i ? '#B8362B' : O, 3)).join(''));
+const persimmon = (x, y) => at(x, y, ln('M-22-34h44', '#8A5636', 3) + [-15, -5, 5, 15].map(dx => ln(`M${dx}-34v18`, O, 1.5) + dot(dx, -26, 4, '#F2822B') + dot(dx, -16, 4, '#F2822B')).join(''));
+// 瑞士
+const fir = pine;
+const haystack = (x, y) => at(x, y, shape('M-20 0q0-34 20-34t20 34z', '#E8C463') + ln('M-10-8l4-14M2-6l2-18M12-8l-2-12', '#B98F32', 2) + ln('M0-34v-8'));
+const chapel = (x, y) => at(x, y, shape('M-18 0v-22l12-10l12 10v22z', '#FFFFFF') + shape('M6 0v-36h14v36z', '#FFFFFF') + shape('M4-36l9-18l9 18z', '#D0342C') + shape('M-21-21l15-14l15 14z', '#5B3A28') + dot(13, -26, 3.5, '#FFE3A0'));
+const cableCar = (x, y) => at(x, y, ln('M-30-52L30-40', O, 2.5) + ln('M0-46v12') + shape('M-16-34h32q4 14-2 24h-28q-6-10-2-24z', '#D0342C') + shape('M-11-29h9v10h-9zM2-29h9v10h-9z', '#CFE3EC', 1.5));
+const goat = (x, y) => at(x, y, ln('M-10 0v-11M-3 0v-11M7 0v-11M13 0v-11', O, 3.5) + oval(1, -17, 15, 9, '#FFFFFF') + oval(17, -28, 7, 7, '#FFFFFF') + ln('M14-34q-2-8-8-8M20-34q2-8 8-8', '#9A8A72', 3) + dot(19, -29, 1.4, O) + dot(10, -17, 4, '#F6C453'));
+
 // 水道：寬度、彎度、顏色各村不同
 const STREAM = {
   hui: {w: 17, sway: 24, step: 80, fill: '#7FC4B4'},
   jn: {w: 31, sway: 9, step: 150, fill: 'var(--water)'},
   sk: {w: 21, sway: 18, step: 105, fill: '#BFE9E2'},
+  gr: {w: 28, sway: 30, step: 150, fill: '#3F8FD2'},
+  ma: {w: 14, sway: 34, step: 100, fill: '#4FB8B0'},
+  nl: {w: 26, sway: 0, step: 200, fill: 'var(--water)'},
+  no: {w: 34, sway: 28, step: 90, fill: '#3E6E94'},
+  th: {w: 32, sway: 20, step: 120, fill: '#8FBF9F'},
+  fr: {w: 15, sway: 26, step: 130, fill: '#9CC3E0'},
+  mx: {w: 18, sway: 12, step: 60, fill: '#35BFC4'},
+  kr: {w: 20, sway: 22, step: 140, fill: '#7FB4C8'},
+  ch: {w: 19, sway: 32, step: 75, fill: '#A8DCF0'},
 };
 const miniStream = (key, name) => ({name, draw: (x, y) => at(x, y, ln('M-26 4q13-30 26-16t26-18', O, STREAM[key].w * .6 + 6) + ln('M-26 4q13-30 26-16t26-18', STREAM[key].fill, STREAM[key].w * .6))});
 const item = (name, draw) => ({name, draw});
@@ -364,8 +489,29 @@ export const DECORS = {
     item('烏篷船', boat), item('臨水涼亭', pavilion), item('桃花樹', peach), item('水上花燈', floatLamps)],
   sk: [miniStream('sk', '溫泉溪'), item('櫻花樹', cherry), item('朱紅木橋', redBridge), item('露天溫泉', hotSpring),
     item('小雪人', snowman), item('紅鳥居', torii), item('石燈籠', stoneLamp), item('彩色串燈', stringLights)],
+  gr: [miniStream('gr', '愛琴海灣'), item('橄欖樹', olive), item('藍白小橋', flatBridge('#FFFFFF', '#2E6FC4')), item('藍色泳池', pool('#5FB8E8')),
+    item('九重葛', bougain), item('白風車', windmillWhite), item('鐘樓拱門', bell), item('愛琴帆船', sailboat)],
+  ma: [miniStream('ma', '綠洲水渠'), item('椰棗樹', palm), item('泥磚小橋', flatBridge('#C98258', '#7A3E2A')), item('綠洲水池', pool('#4FB8B0')),
+    item('彩陶甕', jars), item('馬蹄拱門', archGate), item('沙漠駱駝', camel), item('商旅帳篷', tent)],
+  nl: [miniStream('nl', '直線運河'), item('白楊樹', poplar), item('吊橋', flatBridge('#F4EBDD', '#2F5D46')), item('鴨子池', pool('#8EC9DA')),
+    item('鬱金香田', patch('#4F8F4A', ['#E2503E', '#F7D23E', '#E0457B', '#F2862F'])), item('大風車', dutchMill), item('腳踏車', bike), item('乳牛', cow)],
+  no: [miniStream('no', '深藍峽灣'), item('雪松林', pine), item('木棧橋', dock), item('浮冰', ice),
+    item('柴堆', woodStack), item('維京長船', longship), item('紅鼻馴鹿', reindeer), item('漁村旗串', strings(['#C0392F', '#1F4E79', '#FFFFFF']))],
+  th: [miniStream('th', '昭披耶河'), item('芭蕉樹', banana), item('金漆木橋', flatBridge('#D9482F', '#C9962A')), item('蓮花座', lotusGold),
+    item('雞蛋花', patch('#4F8F4A', ['#FFF6C9', '#FFFFFF'])), item('金色佛塔', stupa), item('小象', elephant), item('長尾船', longtail)],
+  fr: [miniStream('fr', '普羅旺斯溪'), item('絲柏樹', cypress), item('石拱橋', stoneArch), item('噴水池', fountain),
+    item('薰衣草田', lavender), item('葡萄架', grapes), item('熱氣球', balloon), item('節慶旗串', strings(['#7B5EA7', '#F4EBDD', '#C4693F']))],
+  mx: [miniStream('mx', '松石水道'), item('仙人掌', cactus), item('彩繪橋', flatBridge('#F4D35E', '#E0457B')), item('磁磚水池', pool('#35BFC4')),
+    item('萬壽菊', patch('#4F8F4A', ['#F2A02F', '#F7C23E'])), item('廣場涼亭', kiosk), item('派對紙偶', pinata), item('彩色剪紙旗', strings(['#E0457B', '#1F9E9A', '#F4D35E', '#7B3FA0']))],
+  kr: [miniStream('kr', '清溪川'), item('紅楓樹', maple), item('石墩橋', slabBridge), item('蓮塘', lotus),
+    item('醬缸台', onggi), item('八角亭', jeongja), item('守村木偶', jangseung), item('柿餅架', persimmon)],
+  ch: [miniStream('ch', '融雪急流'), item('高山冷杉', fir), item('廊木橋', flatBridge('#9A6537', '#5B3A28')), item('高山湖', pool('#A8DCF0')),
+    item('小白花', patch('#4F8F4A', ['#FFFFFF', '#F7E27A'])), item('山間教堂', chapel), item('紅色纜車', cableCar), item('山羊', goat)],
 };
-export const decorSvg = (key, index) => svg('0 0 120 116', `<g transform="translate(60 92) scale(${[1, 7].includes(index) && key !== 'jn' ? 1.15 : 1.5})">${DECORS[key][index].draw(0, 0)}</g>`, 'decor');
+// 手上吊掛類（跨在屋子之間）的第 8 樣；其他村的第 8 樣放花園
+const HANGING = ['hui', 'sk', 'no', 'fr', 'mx'];
+const SECOND_YARD = {gr: 'sail', ma: 'camp'};
+export const decorSvg = (key, index) => svg('0 0 120 116', `<g transform="translate(60 92) scale(1.2)">${DECORS[key][index].draw(0, 0)}</g>`, 'decor');
 
 // ---------- 浮島地圖（寬 390） ----------
 
@@ -374,9 +520,11 @@ function miniHouse(key, x, y, s, i, mist) {
   const {G, P, accent, x0, x1, wy} = layout(key, i);
   const line = mist ? 'var(--mist-line)' : O, st = `stroke="${line}" stroke-width="${mist ? 5 : 8}" stroke-linejoin="round"`;
   const wall = mist ? 'var(--mist-house)' : P.wall;
-  const roof = mist ? 'var(--mist-roof)' : key === 'sk' ? accent : P.tile;
+  const roof = mist ? 'var(--mist-roof)' : key === 'sk' || P.roof === 'dome' ? accent : P.tile;
   const box = (a, b, top) => `<path d="M${a} -2V${top}H${b}V-2Z" fill="${wall}" ${st}/>`;
-  const cap = (a, b, top, rh) => key === 'sk'
+  const cap = (a, b, top, rh) => P.roof === 'dome' ? `<path d="M${a} ${top}A${(b - a) / 2} ${(b - a) / 2} 0 0 1 ${b} ${top}Z" fill="${roof}" ${st}/>`
+    : P.roof === 'flat' ? `<path d="M${a - 6} ${top + 2}V${top - 10}H${b + 6}V${top + 2}Z" fill="${roof}" ${st}/>`
+    : key === 'sk' || TALL.includes(P.roof) || P.roof === 'chalet'
     ? `<path d="M${a - 10} ${top + 3}L${(a + b) / 2} ${top - rh - 12}L${b + 10} ${top + 3}Z" fill="${roof}" ${st}/>`
     : `<path d="M${a - 9} ${top + 2}${key === 'jn' ? `Q${a - 4} ${top - 2} ${a + 4}` : `L${a + 4}`} ${top - rh}H${b - 4}${key === 'jn' ? `Q${b + 4} ${top - 2}` : 'L'} ${b + 9} ${top + 2}Z" fill="${roof}" ${st}/>`;
   let b = '';
@@ -394,6 +542,23 @@ const mountains = peaks => peaks.map(([x, y, w, base]) => {
   return `<path d="M${x - w} ${base}L${x} ${y}L${x + w} ${base}Z" fill="var(--mountain)" stroke="${O}" stroke-width="3" stroke-linejoin="round"/>`
     + `<path d="M${x - sw} ${sy}L${x} ${y}L${x + sw} ${sy}q${-step / 2} 7 ${-step} 0q${-step / 2} 7 ${-step} 0q${-step / 2} 7 ${-step} 0Z" fill="var(--snow)" stroke="${O}" stroke-width="2.5" stroke-linejoin="round"/>`;
 }).join('');
+
+/** 島後面的遠景，只放右半邊，不壓到左邊的村名旗子 */
+function backdrop(key, T) {
+  const hill = (d, fill) => `<path d="${d}" fill="${fill}" stroke="${O}" stroke-width="3" stroke-linejoin="round"/>`;
+  const sun = (x, y, r, fill) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${fill}" stroke="${O}" stroke-width="2.5"/>`;
+  const peaks = () => mountains([[236, T - 52, 52, T + 40], [296, T - 70, 62, T + 40], [345, T - 40, 40, T + 40]]);
+  if (key === 'sk' || key === 'ch') return peaks();
+  if (key === 'no') return `<path d="M200 ${T - 40}q45-40 90-8t80-22M214 ${T - 18}q50-34 90-6t66-18" fill="none" stroke="#6FE0B0" stroke-width="9" stroke-linecap="round" opacity=".75"/>` + peaks();
+  if (key === 'ma') return sun(318, T - 52, 20, '#F7D23E') + hill(`M190 ${T + 30}Q245 ${T - 44} 300 ${T + 10}Q335 ${T - 26} 370 ${T + 30}Z`, '#E8B26A');
+  if (key === 'gr') return sun(325, T - 54, 18, '#FFE08A') + hill(`M205 ${T + 30}q40-70 80-40t80 40z`, '#E9E2D3') + hill(`M262 ${T - 22}q14-20 28 0z`, '#2E6FC4');
+  if (key === 'th') return [[245, 40], [300, 70], [345, 46]].map(([x, h]) => hill(`M${x - 24} ${T + 20}L${x} ${T - h}L${x + 24} ${T + 20}Z`, '#F6C453')).join('');
+  if (key === 'mx') return [['#E0617F', 215, 38], ['#4FB8B0', 262, 56], ['#F4D35E', 312, 34]].map(([c, x, h]) => hill(`M${x} ${T + 20}v${-h - 20}h44v${h + 20}z`, c)).join('');
+  if (key === 'kr') return hill(`M195 ${T + 30}Q250 ${T - 70} 305 ${T + 10}Q335 ${T - 38} 372 ${T + 30}Z`, '#D9763F');
+  if (key === 'fr') return hill(`M195 ${T + 30}Q250 ${T - 46} 310 ${T}Q340 ${T - 26} 372 ${T + 30}Z`, '#A98BD0');
+  if (key === 'nl') return [[262, 56], [330, 40]].map(([x, h]) => hill(`M${x - 11} ${T + 20}l5 ${-h - 10}h12l5 ${h + 10}z`, '#D8CDB8') + `<path d="M${x - 18} ${T - h - 8}l36 36M${x + 18} ${T - h - 8}l-36 36" stroke="${O}" stroke-width="4"/>`).join('');
+  return '';
+}
 
 function archBridge(cx, wy, w) {
   const l = cx - w / 2, r = cx + w / 2, a = w * .33;
@@ -455,16 +620,17 @@ function scenery(key, size, T, B, n, fresh) {
   const gy = r => rowY(key, size, T, r) + 28; // 兩排屋子中間的空地
   const rows = [0, 1, 2].filter(r => r !== canal);
   const yard = B - 22; // 屋子下面的花園
-  const edges = [[34, gy(0)], [358, gy(0)], [34, gy(1)], [358, gy(1)], [34, gy(2)], [358, gy(2)]];
+  const edges = [[36, gy(0)], [354, gy(0)], [36, gy(1)], [354, gy(1)], [36, gy(2)], [354, gy(2)]];
   const spots = [
     null,
     edges,
     [[195, gy(rows[0])], [195, gy(rows[rows.length - 1])]],
     [[88, yard]],
-    {hui: [[146, yard], [34, yard + 8], [358, yard + 8]], jn: [[195, gy(rows[1])], [146, yard + 4]], sk: [[148, yard], [356, yard + 4]]}[key],
+    {hui: [[146, yard], [34, yard + 8], [358, yard + 8]], jn: [[195, gy(rows[1])], [146, yard + 4]], sk: [[148, yard], [356, yard + 4]]}[key] ?? [[146, yard + 4], [356, yard + 4]],
     [[258, yard + 4]],
     [[322, yard + 4]],
-    {hui: [[195, gy(0)], [195, gy(2)]], jn: [[195, rowY(key, size, T, 0) + 4], [195, B - 40]], sk: [[110, T + 36], [280, T + 36]]}[key],
+    key === 'jn' ? [[195, rowY(key, size, T, 0) + 4], [195, B - 40]] : HANGING.includes(key) ? (key === 'sk' || key === 'no' ? [[110, T + 36], [280, T + 36]] : [[195, gy(0)], [195, gy(2)]])
+      : [[36, yard + 6]],
   ];
   const pop = (body, i, cls = 'pop') => i === fresh ? `<g class="${cls}">${body}</g>` : body;
   let ground = '', front = '';
@@ -494,7 +660,7 @@ function mainIsland(island, T, fresh = null) {
   const B = rowY(key, size, T, Math.ceil(size / COLS) - 1) + 56 + GARDEN;
   const d = B - 404; // 跟提案稿（島底 404）的位移
   let g = '';
-  if (key === 'sk') g += mountains([[96, T - 52, 62, T + 40], [190, T - 66, 70, T + 40], [292, T - 48, 64, T + 40]]);
+  g += backdrop(key, T);
   // 島底的岩石、藤蔓、瀑布，再來是土邊、草地
   g += `<path d="M34 ${410 + d}Q58 ${470 + d} 118 ${500 + d}L148 ${546 + d}L172 ${522 + d}L195 ${590 + d}L218 ${524 + d}L242 ${548 + d}L270 ${498 + d}Q332 ${470 + d} 356 ${410 + d}Z" fill="var(--rock)" stroke="${O}" stroke-width="3.5" stroke-linejoin="round"/>`
     + `<path d="M70 ${450 + d}Q130 ${470 + d} 190 ${462 + d}M110 ${490 + d}Q170 ${500 + d} 260 ${486 + d}" fill="none" stroke="var(--rock-line)" stroke-width="3" stroke-linecap="round"/>`
@@ -539,11 +705,12 @@ const tree = (x, y, s, green) => green
   ? `<g transform="translate(${x} ${y}) scale(${s})">${R(-3, -18, 6, 18, 2, '#8A5636', 'style="stroke-width:2.5"')}${blob([[0, -30, 13], [-10, -21, 9], [10, -21, 9]], '#6FB35A', 2.5)}</g>`
   : sakura(x, y, s);
 const SMALL_W = 182;
+const LAYER = 238, LAYER_SCALE = .8; // 完工村子一層一層往下疊
 /** 小浮島的島身與迷你屋。mist＝霧裡的剪影。ox, oy＝草地左上角 */
 function smallIslandBody({key, size}, ox, oy, mist) {
   const line = mist ? 'var(--mist-line)' : O;
   let g = '';
-  if (key === 'sk') g += mist
+  if (key === 'sk' || key === 'ch' || key === 'no') g += mist
     ? `<path d="M${ox + 10} ${oy + 30}L${ox + 50} ${oy - 34}L${ox + 74} ${oy - 8}L${ox + 104} ${oy - 50}L${ox + 136} ${oy - 4}L${ox + 156} ${oy - 26}L${ox + 176} ${oy + 30}Z" fill="var(--mist-roof)" stroke="${line}" stroke-width="2.5" stroke-linejoin="round"/>`
     : mountains([[ox + 50, oy - 34, 40, oy + 26], [ox + 104, oy - 50, 46, oy + 26], [ox + 152, oy - 26, 34, oy + 26]]);
   g += `<path d="M${ox + 10} ${oy + 136}Q${ox + 26} ${oy + 184} ${ox + 66} ${oy + 210}L${ox + 86} ${oy + 244}L${ox + 106} ${oy + 210}Q${ox + 156} ${oy + 184} ${ox + 172} ${oy + 136}Z" fill="${mist ? 'var(--mist-rock)' : 'var(--rock)'}" stroke="${line}" stroke-width="3.2" stroke-linejoin="round"/>`
@@ -562,51 +729,42 @@ function smallIslandBody({key, size}, ox, oy, mist) {
   return g;
 }
 
-/** 小浮島：完工（清楚＋勾勾）或鎖著（霧裡剪影＋鎖） */
-function smallIsland(island, ox, oy, lockHint) {
-  const title = `第 ${island.village} 村・${island.name}`;
-  if (island.status !== 'locked') return smallIslandBody(island, ox, oy, false) + chip(ox + SMALL_W / 2, oy + 178, 'done', title, `${island.size} 間全部完工`);
-  // 霧：圓角雲朵疊在剪影上（沒有方形邊）
-  let wisps = '';
-  for (let i = 0; i < 7; i++) {
-    const sc = 1.7 + (i % 3) * .4, cx = Math.min(ox - 14 + (i * 67) % 170, 386 - 44 * sc), cy = oy - 10 + (i * 53) % 170;
-    wisps += `<path transform="translate(${cx.toFixed(1)} ${cy}) scale(${sc})" d="${CLOUD}" fill="var(--mist-wisp)"/>`;
-  }
-  return `<g class="mist">${smallIslandBody(island, ox, oy, true)}${wisps}</g>` + chip(ox + SMALL_W / 2, oy + 74, 'lock', title, lockHint);
+/** 一層小浮島：島和說明牌左右分開放（不互相壓到），一層左、一層右 */
+function layer(island, oy, flip) {
+  const {village, name, country, size, status} = island;
+  const ix = flip ? 232 : 12, cx = flip ? 118 : 272, locked = status === 'locked';
+  let body = smallIslandBody(island, 0, 0, locked);
+  if (locked) for (const [x, y, s] of [[-4, 40, 2], [96, 72, 1.7], [20, 104, 2.2]]) body += `<path transform="translate(${x} ${y}) scale(${s})" d="${CLOUD}" fill="var(--mist-wisp)"/>`;
+  const art = `<g class="${locked ? 'mist' : 'layer'}" transform="translate(${ix} ${oy + 42}) scale(${LAYER_SCALE})">${body}</g>`;
+  const title = `第 ${village} 村・${name}`;
+  return art + (locked ? chip(cx, oy + 90, 'lock', title, `${country}・蓋完上一村解鎖`) : chip(cx, oy + 90, 'done', title, `${country}・${size} 間完工`));
 }
 
 const STARS = [[24, 20], [70, 44], [118, 14], [196, 28], [238, 54], [300, 62], [152, 50], [350, 24], [40, 300], [360, 340], [20, 620], [370, 700], [200, 120]];
 
 /**
  * 整張浮島地圖。list＝city.js 的 islands(count)。
- * 前三村：大島＝施工中，另兩座是完工或霧裡的小島；三村都完工後，小島固定是前三村，大島是第 4 座以後。
- * 回傳 {markup, width, height, spots}；spots＝大島上完工與施工中屋子的位置（給畫面放「點一下看名字」的按鈕）
+ * 最上面是施工中的大島，往下先露出下一村（霧裡），再把完工的村子由新到舊一層層疊上去，沒有上限。
+ * 回傳 {markup, width, height, spots, doors}
  */
 export function skyMap(list, {fresh = null} = {}) {
   const cur = list.find(i => i.status === 'now');
-  const small = cur.village <= 3 ? list.slice(0, 3).filter(i => i !== cur) : list.slice(0, 3);
-  const extra = cur.village - 1 - 3; // 前三村以外、已完工的浮島
+  const below = [...list.filter(i => i.status === 'locked'), ...list.filter(i => i.status === 'done').reverse()];
   const [main, B, spots] = mainIsland(cur, MAP_TOP, fresh);
   const doors = [];
-  const S0 = B + 172, step = 250; // 小島兩兩並排；下一排拉開，雪山才不會疊到上一排的標籤
-  const hint = village => `蓋完${villageLook(village - 1).name} ${list[village - 2].size} 間就解鎖`;
-  let art = '', ropes = '';
-  small.forEach((island, i) => {
-    const ox = i % 2 ? 200 : 8, oy = S0 + Math.floor(i / 2) * step;
-    art += smallIsland(island, ox, oy, island.status === 'locked' ? hint(island.village) : '');
-    if (island.status === 'done') doors.push({island, x: ox, y: oy - 40, w: SMALL_W, h: 244});
-    ropes += rope(i === 0 ? `M42 ${B + 20}Q8 ${B + 96} ${ox + 26} ${oy + 20}`
-      : i === 1 ? `M348 ${B + 20}Q382 ${B + 96} ${ox + 156} ${oy + 20}` : `M150 ${oy - 46}Q80 ${oy - 30} ${ox + 120} ${oy + 12}`);
+  const S0 = B + 168;
+  let art = '', ropes = rope(`M30 ${B + 20}Q6 ${S0 + 60} 40 ${S0 + 90}`) + rope(`M360 ${B + 20}Q384 ${S0 + 60} 350 ${S0 + 90}`);
+  below.forEach((island, i) => {
+    const oy = S0 + i * LAYER, ix = i % 2 ? 232 : 12;
+    art += layer(island, oy, i % 2);
+    if (island.status === 'done') doors.push({island, x: 8, y: oy, w: 374, h: LAYER - 6});
+    if (i < below.length - 1) ropes += rope(`M${ix + 73} ${oy + 200}Q195 ${oy + 250} ${i % 2 ? 85 : 305} ${oy + LAYER + 80}`);
   });
-  let H = S0 + (Math.ceil(small.length / 2) - 1) * step + 262, more = '';
-  if (extra > 0) {
-    more = chip(195, H - 8, 'done', `還有 ${extra} 座完工浮島`, '列在下面「完工的村子」');
-    H += 36;
-  }
+  const H = S0 + below.length * LAYER + 30;
   const decor = `<defs><linearGradient id="fall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#BFE6F2"/><stop offset="1" stop-color="#BFE6F2" stop-opacity="0"/></linearGradient></defs>`
     + `<g fill="var(--star)">${STARS.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.6"/>`).join('')}</g>`
-    + cloud(300, MAP_TOP - 40, 1.1) + cloud(-10, MAP_TOP - 20, .9) + cloud(320, S0 - 40, .9) + cloud(14, H - 76, 1) + cloud(170, H - 44, .8);
-  return {markup: svg(`0 0 390 ${H}`, decor + ropes + art + main + more, 'sky-map'), width: 390, height: H, spots, doors};
+    + cloud(-14, MAP_TOP - 16, .9) + cloud(320, S0 - 44, .9) + cloud(170, H - 44, .8);
+  return {markup: svg(`0 0 390 ${H}`, decor + ropes + art + main, 'sky-map'), width: 390, height: H, spots, doors};
 }
 
 /** 點進一座完工的村子：整座島的大圖（全套風景） */
