@@ -1,6 +1,7 @@
 // 我的城市：天空浮島地圖（施工中的大島＋完工／霧裡的小島）、今天的工地，以及拿到建材時的蓋章畫面。
 import {cityState, islands, overview, housesBefore, villageLook, villageTitle, villageSizeOf, houseName, sceneCount, PARTS} from './city.js';
 import {h, phrases} from './dom.js';
+import {musicButton, setTheme} from './music.js';
 import {houseSvg, partSvg, decorSvg, workerSvg, stampSvg, siteSvg, skyMap, SPOT, islandSvg, ringSvg, villageMap, DECORS} from './art.js';
 
 const PER_HOUSE = PARTS.length;
@@ -70,11 +71,12 @@ function openVillage(island) {
   const box = h('div', {class: 'map-box'}, art(map.markup, 'map-art'), ...spots.nodes);
   box.addEventListener('click', spots.hide);
   const close = h('button', {type: 'button', class: 'btn'}, '✕ 關閉');
+  const before = setTheme(island.key);
   const title = villageTitle(island.village);
   const overlay = h('div', {class: 'viewer', role: 'dialog', 'aria-modal': 'true', 'aria-label': title},
-    h('div', {class: 'viewer-head'}, h('h2', null, title), close), h('section', {class: 'sky'}, box));
+    h('div', {class: 'viewer-head'}, h('h2', null, title), musicButton(), close), h('section', {class: 'sky'}, box));
   const onKey = event => { if (event.key === 'Escape') done(); };
-  const done = () => { document.removeEventListener('keydown', onKey); removeEventListener('hashchange', done); overlay.remove(); };
+  const done = () => { document.removeEventListener('keydown', onKey); removeEventListener('hashchange', done); overlay.remove(); setTheme(before); };
   close.addEventListener('click', done);
   document.addEventListener('keydown', onKey);
   addEventListener('hashchange', done);
@@ -160,8 +162,9 @@ export function takeFresh(owner, count) {
 /** count＝目前累積的建材數；fresh＝剛拿到的風景序號（有的話捲過去播動畫） */
 export function renderCity(el, count, {fresh = null} = {}) {
   const state = cityState(count);
+  setTheme(villageLook(state.village).key);
   el.replaceChildren(...[
-    h('h1', null, '我的城市'),
+    h('div', {class: 'city-head'}, h('h1', null, '我的城市'), musicButton()),
     skyMapSection(count, fresh),
     building(state),
     moreVillages(state.village),
@@ -178,8 +181,9 @@ export function celebrate(kind, state) {
   closeParty?.();
   const total = housesBefore(state.village) + state.housesDone; // 完工棟數
   const finished = kind !== 'part';
-  const gift = kind === 'house' && total % 4 === 0 && DECORS[sceneCount(state.village, state.housesDone) - 1];
   const look = villageLook(state.village);
+  const got = sceneCount(state.village, state.housesDone);
+  const gift = kind === 'house' && got > sceneCount(state.village, state.housesDone - 1) && DECORS[look.key][got - 1];
   const doneVillage = state.village - 1;
 
   let title, lines, stage;
@@ -206,7 +210,7 @@ export function celebrate(kind, state) {
       stage, art(workerSvg(), 'party-worker'), art(stampSvg(), 'party-stamp')),
     h('h2', null, title),
     lines.map(line => h('p', null, ...line)),
-    gift && h('div', {class: 'gift'}, [0, 1, 2].map(() => art(workerSvg(), 'gift-worker')), art(decorSvg(DECORS.indexOf(gift)), 'plot-art'),
+    gift && h('div', {class: 'gift'}, [0, 1, 2].map(() => art(workerSvg(), 'gift-worker')), art(decorSvg(look.key, got - 1), 'plot-art'),
       h('p', null, ...phrases('寶寶們在蓋：', gift.name), '，到「我的城市」看')),
     close);
   const overlay = h('div', {class: `party ${kind}`, role: 'dialog', 'aria-modal': 'true', 'aria-label': title},

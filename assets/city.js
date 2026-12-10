@@ -5,7 +5,7 @@ export const PARTS = ['地基','磚塊','木樑','窗戶','大門','屋頂','煙
 /**
  * 三種村莊風格，依村子順序輪流（第 4 村起重新輪）。
  * names：每一間屋子的名字（店鋪／身分，都是一般名稱、不是真實商號），依屋子序號固定。
- * 徽派的前 24 個給第 1 村；第 4 村起每村 36 間，用整份清單。
+ * 每村用 13 個，同一風格再輪到時接著往下用。
  */
 export const VILLAGES = [
   {key: 'hui', name: '徽派山村', names: [
@@ -23,11 +23,10 @@ export const VILLAGES = [
 ];
 
 const PARTS_PER_HOUSE = PARTS.length;   // 每棟 7 個建材
-const FIRST_VILLAGE_HOUSES = 24;        // 第 1 村 24 棟
-const LATER_VILLAGE_HOUSES = 36;        // 之後每村 36 棟
-const DECOR_EVERY = 4;                  // 每蓋完 4 棟送 1 個城市裝飾
+// 固定一村 13 間：一天最多一個建材、一間 7 個，13 間＝91 天，剛好三個月
+export const HOUSES_PER_VILLAGE = 13;
 const MAIN_VILLAGES = VILLAGES.length;  // 總覽先以 3 座村莊為目標
-export const MAIN_HOUSES = FIRST_VILLAGE_HOUSES + LATER_VILLAGE_HOUSES * (MAIN_VILLAGES - 1); // 96
+export const MAIN_HOUSES = HOUSES_PER_VILLAGE * MAIN_VILLAGES; // 39
 const TAIPEI_OFFSET_MS = 8 * 60 * 60 * 1000; // 台北為 UTC+8，無夏令時間
 
 // 毫秒時間戳 → 台北日期 'YYYY-MM-DD'
@@ -41,37 +40,33 @@ export function award(days, today) {
   return {days: [...days, today], awarded: true};
 }
 
-export const villageSizeOf = village => village === 1 ? FIRST_VILLAGE_HOUSES : LATER_VILLAGE_HOUSES;
+export const villageSizeOf = () => HOUSES_PER_VILLAGE;
 export const villageLook = village => VILLAGES[(village - 1) % VILLAGES.length];
 export const villageTitle = village => `第 ${village} 村・${villageLook(village).name}`;
 /** 第 village 村第 i 間（從 0 起）的名字，固定不變 */
 export const houseName = (village, i) => {
   const {names} = villageLook(village);
-  return names[i % names.length];
+  // 同一種風格第二次輪到時，換下一批名字
+  return names[(i + Math.floor((village - 1) / VILLAGES.length) * HOUSES_PER_VILLAGE) % names.length];
 };
-
-/** 蓋完 houses 棟時，總共拿到幾個裝飾 */
-export const decorCount = houses => Math.floor(houses / DECOR_EVERY);
 
 /** 一座島上的風景有幾樣 */
 export const SCENE_SIZE = 8;
-/** 這座島目前有幾樣風景：蓋滿＝全套；還在蓋＝這一村每 4 間 1 樣 */
+/** 這座島目前有幾樣風景：隨完工棟數平均解鎖，第 13 間蓋好拿到最後一樣 */
 export const sceneCount = (village, housesDone) =>
-  housesDone >= villageSizeOf(village) ? SCENE_SIZE
-    : decorCount(housesBefore(village) + housesDone) - decorCount(housesBefore(village));
+  Math.min(SCENE_SIZE, Math.floor(housesDone * SCENE_SIZE / HOUSES_PER_VILLAGE));
 
 /** 第 village 村之前所有村子的總棟數 */
 export const housesBefore = village =>
-  village <= 1 ? 0 : FIRST_VILLAGE_HOUSES + LATER_VILLAGE_HOUSES * (village - 2);
+  Math.max(0, village - 1) * HOUSES_PER_VILLAGE;
 
 // count = 目前累積的建材總數（每棟 7 個）
 export function cityState(count) {
   const n = Math.max(0, Math.floor(Number(count) || 0));
-  const first = FIRST_VILLAGE_HOUSES * PARTS_PER_HOUSE;
-  const later = LATER_VILLAGE_HOUSES * PARTS_PER_HOUSE;
+  const perVillage = HOUSES_PER_VILLAGE * PARTS_PER_HOUSE;
   // 直接算，不用一村一村跑，蓋再久也一樣快
-  const village = n < first ? 1 : 2 + Math.floor((n - first) / later);
-  const remaining = n < first ? n : (n - first) % later;
+  const village = 1 + Math.floor(n / perVillage);
+  const remaining = n % perVillage;
   const housesDone = Math.floor(remaining / PARTS_PER_HOUSE);
   const partsDone = remaining % PARTS_PER_HOUSE;
   return {
@@ -80,12 +75,11 @@ export function cityState(count) {
     housesDone,
     partsDone,
     nextPart: PARTS[partsDone],
-    decors: decorCount(housesBefore(village) + housesDone),
   };
 }
 
 /**
- * 總覽：前三村以 96 間、3 村為目標；三村都蓋完後，目標跟著新浮島往上加（照實際）。
+ * 總覽：前三村以 39 間、3 村為目標；三村都蓋完後，目標跟著新浮島往上加（照實際）。
  * done＝完工總棟數，goal＝到目前這座島為止的總棟數，locked＝還在霧裡的村子數
  */
 export function overview(count) {

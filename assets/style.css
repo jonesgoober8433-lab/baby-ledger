@@ -128,6 +128,10 @@ input[type="date"] { -webkit-appearance: none; appearance: none; display: block;
 /* 我的城市：天空浮島（地圖提案 C） */
 .sky { position: relative; margin: 0 -16px; background: linear-gradient(var(--sky-top), var(--sky-mid) 55%, var(--sky-bot)); overflow: hidden; }
 @media (min-width: 472px) { .sky { border-radius: 22px; } }
+.city-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.city-head h1 { flex: 1; }
+.music { flex: none; min-height: 44px; padding: 6px 14px; border: 2px solid var(--line); border-radius: 999px; background: var(--card); color: var(--ink); font: inherit; font-size: 14px; font-weight: 700; white-space: nowrap; cursor: pointer; }
+.music[aria-pressed="true"] { border-color: var(--main); background: var(--main); color: var(--on-main); }
 .hud { position: absolute; left: 0; right: 0; top: 0; z-index: 1; display: flex; align-items: center; gap: 10px; padding: 12px 14px 0; }
 .ring-box { flex: none; width: 70px; line-height: 0; }
 .hud-text { flex: 1; min-width: 0; padding: 6px 10px; border: 3px solid var(--ink); border-radius: 18px; background: var(--card); }
