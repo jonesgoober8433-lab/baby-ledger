@@ -42,7 +42,7 @@ p { margin: 8px 0; }
 #view > div { display: flex; flex-direction: column; gap: 12px; }
 .topline { display: flex; justify-content: flex-end; }
 .loading, .lead, .note { text-align: center; }
-.loading { padding: 48px 16px; }
+.loading, .waiting { padding: 48px 16px; }
 .lead { margin: 0; color: var(--muted); }
 .note { font-size: 14px; color: var(--muted); margin: 0; }
 .label { font-size: 14px; color: var(--muted); margin: 0; text-align: center; }

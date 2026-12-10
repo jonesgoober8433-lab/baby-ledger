@@ -42,3 +42,17 @@ export function themeButton() {
   paint();
   return button;
 }
+
+/**
+ * 程式已經開始跑：把 HTML 裡的「載入中…」換成「連線中…」，HTML 的 10 秒看門狗就不會在慢網路誤報。
+ * 等太久才給重新整理按鈕。回傳 stop()：第一次畫出真正畫面時呼叫。
+ */
+export function waiting(root, ms = 20000) {
+  const line = h('p', {class: 'note waiting', role: 'status'}, '連線中…');
+  root.replaceChildren(line);
+  const timer = setTimeout(() => {
+    line.textContent = '網路比較慢，還在連線…';
+    line.after(h('button', {type: 'button', class: 'btn reload', onclick: () => location.reload()}, '重新整理'));
+  }, ms);
+  return () => clearTimeout(timer);
+}

@@ -43,9 +43,9 @@ async function write(store, uid, draft, now) {
     note: String(draft.note ?? '').trim(), method: draft.method || '',
     createdAt: existing?.createdAt ?? now};
 
-  // putEntry 以 entry.date 決定月份，換月份要把舊的拿掉。先寫後刪，寫入失敗原本那筆還在
-  await store.putEntry(uid, entry);
-  if (moved) await store.deleteEntry(uid, oldDate, id);
+  // putEntry 以 entry.date 決定月份；換月份用 moveEntry，刪舊寫新一起成功或一起失敗
+  if (moved) await store.moveEntry(uid, oldDate, entry);
+  else await store.putEntry(uid, entry);
 
   // 修改舊帳不算「今天記帳」：不給建材、不計次
   if (oldDate) return {entry, awarded: false};

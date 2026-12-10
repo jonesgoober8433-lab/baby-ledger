@@ -2,7 +2,7 @@
 // 客戶打的字（姓名、備註、品項）一律走 h() 的文字節點；後台絕不寫客戶的帳。
 import config from '../config.js';
 import {createStore} from './store.js';
-import {h, phrases, themeButton} from './dom.js';
+import {h, phrases, themeButton, waiting} from './dom.js';
 import {renderLogin, renderLock, hasLock, clearLock} from './auth-ui.js';
 import {renderHealth} from './health.js';
 import {monthSummary, EXPENSE_CATEGORIES, INCOME_CATEGORIES, SAVING_CATEGORY} from './calc.js';
@@ -323,11 +323,16 @@ async function show() {
   }
 }
 
+// 模組一開始跑就換掉「載入中…」，雲端名單讀得慢也不會被 HTML 的看門狗誤報
+const stopWaiting = waiting(root);
 try {
   store = await createStore(config);
+  store.onWriteError(toast);
   addEventListener('hashchange', () => show());
-  store.onAuth(next => { me = next; show(); });
+  store.onAuth(next => { stopWaiting(); me = next; show(); });
 } catch (error) {
   console.error(error);
-  root.replaceChildren(h('p', {class: 'loading'}, '打不開，請重新整理或換瀏覽器'));
+  stopWaiting();
+  root.replaceChildren(h('p', {class: 'loading'}, /[\u4e00-\u9fff]/.test(error?.message) ? error.message : '打不開，請重新整理或換瀏覽器'),
+    h('button', {id: 'reload', type: 'button', class: 'btn reload', onclick: () => location.reload()}, '重新整理'));
 }

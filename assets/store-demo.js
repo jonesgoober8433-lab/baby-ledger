@@ -66,6 +66,9 @@ export function demoStore(storage) {
       return () => listeners.delete(listener);
     },
 
+    // 示範模式的寫入是同步存進瀏覽器，不會事後才被拒絕
+    onWriteError() { return () => {}; },
+
     async register({name, email, password}) {
       name = String(name ?? '').trim();
       email = cleanEmail(email);
@@ -101,6 +104,9 @@ export function demoStore(storage) {
       save(db); emit();
     },
 
+    // 示範模式不會有「有登入、沒會員資料」的情況（刪資料時登入帳號一起刪）
+    async reapply() { deny(); },
+
     async resetPassword() {
       throw new Error('示範模式不會寄信，正式版才會寄重設密碼信');
     },
@@ -114,6 +120,17 @@ export function demoStore(storage) {
       if (!entry?.id || !/^\d{4}-\d{2}-\d{2}$/.test(entry.date)) throw new Error('紀錄缺少編號或日期格式不對');
       write(uid, db => {
         const months = db.months[uid] ??= {};
+        (months[entry.date.slice(0, 7)] ??= {})[entry.id] = entry;
+      });
+    },
+
+    async moveEntry(uid, oldDate, entry) {
+      if (!entry?.id || !/^\d{4}-\d{2}-\d{2}$/.test(entry.date) || !/^\d{4}-\d{2}-\d{2}$/.test(oldDate ?? '')) {
+        throw new Error('紀錄缺少編號或日期格式不對');
+      }
+      write(uid, db => { // 同一次存檔：一起成功或一起失敗
+        const months = db.months[uid] ??= {};
+        delete months[oldDate.slice(0, 7)]?.[entry.id];
         (months[entry.date.slice(0, 7)] ??= {})[entry.id] = entry;
       });
     },

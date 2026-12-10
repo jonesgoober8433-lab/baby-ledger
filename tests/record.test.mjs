@@ -110,7 +110,7 @@ test('shiftMonth 跨年', () => {
 test('換月份修改時寫入失敗：原本那筆還在', async () => {
   const {store, uid} = await setup();
   const {entry} = await saveRecord(store, uid, draft(), NOW);
-  const broken = {...store, putEntry: async () => { throw new Error('寫入失敗'); }};
+  const broken = {...store, moveEntry: async () => { throw new Error('寫入失敗'); }};
   await assert.rejects(saveRecord(broken, uid, draft({oldDate: '2026-12-10', date: '2026-11-30'}), NOW), /寫入失敗/);
   assert.deepEqual(await store.getMonth(uid, '2026-12'), [entry]);
   assert.deepEqual(await store.getMonth(uid, '2026-11'), []);

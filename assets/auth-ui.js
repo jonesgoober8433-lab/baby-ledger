@@ -173,6 +173,30 @@ export function renderDisabled(root, {config, logout}) {
     h('button', {type: 'button', class: 'link', onclick: logout}, '登出'));
 }
 
+/** 有登入帳號、但會員資料不見了（被刪掉，或註冊時沒寫完）：可以重新送出申請 */
+export function renderMissing(root, {store, config, logout}) {
+  const name = field('name', '姓名', {autocomplete: 'name', maxlength: '40'});
+  const button = h('button', {class: 'btn'}, '重新送出申請');
+  const line = messageLine();
+  page(root,
+    h('h1', null, '找不到會員資料'),
+    h('p', {class: 'lead'}, ...phrases('你的登入帳號還在，', '但會員資料不見了。', '重新送出申請後，', '請 Edward 再開通一次')),
+    h('form', {class: 'card', onsubmit: submitting(button, line, async () => {
+      await store.reapply({name: name.input.value});
+    })}, ...name.nodes, button, line),
+    askBox(config),
+    h('button', {type: 'button', class: 'link', onclick: logout}, '登出'));
+}
+
+/** 連不上網路，這台裝置也還沒有資料 */
+export function renderOffline(root, {logout}) {
+  page(root,
+    h('h1', null, '連不上網路'),
+    h('p', {class: 'lead'}, ...phrases('連上網路後', '會自動繼續')),
+    h('button', {type: 'button', class: 'btn', onclick: () => location.reload()}, '重新整理'),
+    h('button', {type: 'button', class: 'link', onclick: logout}, '登出'));
+}
+
 export function renderLock(root, {uid, unlock, logout}) {
   const input = pinInput('pin');
   const line = messageLine();

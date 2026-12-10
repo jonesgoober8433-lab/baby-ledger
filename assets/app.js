@@ -3,10 +3,10 @@
 // 每個分頁是一個 render(el, {store, member, config})，把內容畫進 el。
 import config from '../config.js';
 import {createStore} from './store.js';
-import {h, phrases, userLabel, local, themeButton} from './dom.js';
-import {renderIntro, renderRegister, renderLogin, renderWaiting, renderDisabled, renderLock,
-  hasLock, setLock, clearLock, pinInput, pinDigits} from './auth-ui.js';
-import {renderRecord} from './record.js';
+import {h, phrases, userLabel, local, themeButton, waiting} from './dom.js';
+import {renderIntro, renderRegister, renderLogin, renderWaiting, renderDisabled, renderMissing, renderOffline,
+  renderLock, hasLock, setLock, clearLock, pinInput, pinDigits} from './auth-ui.js';
+import {renderRecord, toast} from './record.js';
 import {renderMonth} from './month.js';
 import {renderCity} from './city-view.js';
 import {renderHealth} from './health.js';
@@ -57,6 +57,8 @@ function show() {
     counted = uid;
     store.touchUsage(uid, {open: true}).catch(error => console.warn(error));
   }
+  if (member.status === 'missing') return renderMissing(root, {store, config, logout});
+  if (member.status === 'offline') return renderOffline(root, {logout});
   if (member.status === 'disabled') return renderDisabled(root, {config, logout});
   if (member.status !== 'approved') return renderWaiting(root, {config, member, logout});
   showShell();
@@ -130,11 +132,15 @@ function renderSettings(el, {member}) {
   ].filter(Boolean));
 }
 
+const stopWaiting = waiting(root);
 try {
   document.title = config.appName;
   store = await createStore(config);
-  store.onAuth(next => { member = next; show(); });
+  store.onWriteError(toast);
+  store.onAuth(next => { stopWaiting(); member = next; show(); });
 } catch (error) {
   console.error(error);
-  root.replaceChildren(h('p', {class: 'loading'}, '打不開，請重新整理或換瀏覽器'));
+  stopWaiting();
+  root.replaceChildren(h('p', {class: 'loading'}, /[\u4e00-\u9fff]/.test(error?.message) ? error.message : '打不開，請重新整理或換瀏覽器'),
+    h('button', {id: 'reload', type: 'button', class: 'btn reload', onclick: () => location.reload()}, '重新整理'));
 }

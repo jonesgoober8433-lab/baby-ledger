@@ -2,7 +2,7 @@
 // 快取只在安裝時整組寫入（版本才會一致），執行中不再逐檔覆蓋。
 // ★ 每次部署只要外殼裡任何檔案有變，就要改 VERSION，手機裡的備份才會更新。
 //   VERSION 是外殼內容的指紋；忘了改的話 npm test 會失敗，並告訴你新的值。
-const VERSION = '11b23cda';
+const VERSION = 'f7003f13';
 const PREFIX = 'ledger-'; // 同一個網域可能還有別的網站，只清自己的快取
 const CACHE = `${PREFIX}${VERSION}`;
 const SHELL = [
@@ -30,6 +30,7 @@ const SHELL = [
   './assets/month.js',
   './assets/record.js',
   './assets/store-demo.js',
+  './assets/store-firebase.js',
   './assets/store.js',
   './assets/style.css',
 ];
@@ -50,12 +51,31 @@ const SLOW_MS = 4000;
 // 開頁面時已經改用備份的分頁：其餘檔案直接用備份，不用一個個再等，也不會新舊混在一起
 const offlinePages = new Set();
 
+// Firebase 程式（正式模式從 CDN 載入）。網址帶版本號、內容不會變，第一次抓到就存起來，沒網路也打得開。
+// 要跟 assets/store-firebase.js 的 SDK_URL 一致。只存程式檔，資料庫連線（firestore.googleapis.com）不經手。
+const SDK = 'https://www.gstatic.com/firebasejs/10.12.2/';
+
 self.addEventListener('fetch', event => {
   const {request} = event;
-  // 只管自己網站的 GET；之後的 Firebase 等跨網域請求完全不經手
-  if (request.method !== 'GET' || !request.url.startsWith(self.registration.scope)) return;
+  if (request.method !== 'GET') return;
+  if (request.url.startsWith(SDK)) return event.respondWith(library(request));
+  // 只管自己網站的 GET；Firebase 登入、資料庫等其他跨網域請求完全不經手
+  if (!request.url.startsWith(self.registration.scope)) return;
   event.respondWith(respond(event));
 });
+
+async function library(request) {
+  try {
+    const cache = await caches.open(CACHE);
+    const saved = await cache.match(request.url);
+    if (saved) return saved;
+    const response = await fetch(request);
+    if (response.ok) await cache.put(request.url, response.clone()).catch(() => {});
+    return response;
+  } catch {
+    return fetch(request);
+  }
+}
 
 async function respond(event) {
   const {request} = event;

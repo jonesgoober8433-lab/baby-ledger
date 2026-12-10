@@ -100,6 +100,26 @@ test('不同 id 都保留、同 id 再寫仍是一筆、可刪、分月存', asy
   assert.deepEqual((await s.getMonth(a.uid, '2026-12')).map(x => x.id), ['2']);
   await assert.rejects(s.putEntry(a.uid, entry('4', '2026/12/10')), /日期/);
 });
+test('moveEntry：換月份一次完成，同月份就是改寫', async () => {
+  const {s, a, b} = await setup();
+  await s.putEntry(a.uid, entry('1'));
+  await s.moveEntry(a.uid, '2026-12-10', entry('1', '2026-11-30', 300));
+  assert.deepEqual(await s.getMonth(a.uid, '2026-12'), []);
+  assert.deepEqual((await s.getMonth(a.uid, '2026-11')).map(x => [x.id, x.amount]), [['1', 300]]);
+  await s.moveEntry(a.uid, '2026-11-30', entry('1', '2026-11-02', 400));
+  assert.deepEqual((await s.getMonth(a.uid, '2026-11')).map(x => [x.date, x.amount]), [['2026-11-02', 400]]);
+  await assert.rejects(s.moveEntry(a.uid, '2026/11/02', entry('1')), /日期/);
+  await signIn(s, B);
+  await assert.rejects(s.moveEntry(b.uid, '2026-11-02', entry('1')), /開通/);
+  await assert.rejects(s.moveEntry(a.uid, '2026-11-02', entry('1')), /權限/);
+});
+test('示範模式：onWriteError 可取消、reapply 不開放', async () => {
+  const {s} = await setup();
+  const off = s.onWriteError(() => {});
+  assert.equal(typeof off, 'function');
+  off();
+  await assert.rejects(s.reapply({name: '王'}), /權限/);
+});
 test('兩個分頁共用同一份儲存，不互相覆蓋', async () => {
   const {s, storage, a} = await setup();
   const other = demoStore(storage);
