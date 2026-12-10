@@ -33,12 +33,12 @@ config.js 的 firebase
 | 3 建資料庫（asia-east1、正式版模式） | ✅ 已完成 |
 | 4 貼上安全規則 | ✅ 已發布 |
 | 5 註冊網頁應用程式、設定貼進 config.js | ✅ 已完成 |
-| 6 加授權網域 | ⬜ 還沒做（上線前要做） |
+| 6 加授權網域 | ✅ 2026-12-10 |
 | 7 把自己設成管理員 | ✅ 已完成（roles 已設定） |
 | 8 實測安全規則 | ✅ `node tools/rules-check.mjs`：139 項 PASS、0 項 FAIL |
 | 9 兩個瀏覽器實測（客戶＋後台） | ✅ 已完成 |
 
-> 剩下第 6 步：加了授權網域，放到 GitHub Pages 的正式網址才登入得了。
+> 已上線：https://jonesgoober8433-lab.github.io/baby-ledger/
 
 > 為什麼要你點：建專案要用你的 Google 帳號登入、同意條款，小Edward 不能代替你。
 > 遇到畫面跟下面寫的不一樣，截圖給小Edward 看就好。
@@ -92,7 +92,7 @@ config.js 的 firebase
 
 4. 按「前往控制台」。
 
-### 第 6 步：加授權網域（網站正式網址）（⬜ 還沒做）
+### 第 6 步：加授權網域（網站正式網址）（✅ 已完成）
 
 1. 「Authentication」→「設定」分頁 →「授權網域」→「新增網域」。
 2. 填 `jonesgoober8433-lab.github.io`，按「新增」。
