@@ -122,7 +122,7 @@ input[type="date"] { -webkit-appearance: none; appearance: none; display: block;
 .scene-box { margin: -16px -16px 4px; border-radius: 13px 13px 0 0; overflow: hidden; line-height: 0; }
 .scene, .house, .worker, .stamp, .part-icon { display: block; width: 100%; height: auto; }
 .house { overflow: visible; }
-.ghost { opacity: .3; animation: pulse 1.8s ease-in-out infinite; }
+.ghost:not(.btn) { opacity: .3; animation: pulse 1.8s ease-in-out infinite; }
 .smoke { animation: puff 3s ease-in-out infinite; }
 .cloud { opacity: .95; }
 .steps-row { list-style: none; display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; margin: 4px 0; padding: 0; }

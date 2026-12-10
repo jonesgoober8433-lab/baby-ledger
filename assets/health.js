@@ -66,7 +66,7 @@ export function indicatorRows(year, finance) {
  * 自動存檔：queue 後等一下合併送出，一次只送一個；失敗的留著下次一起送。
  * onState('saving' | 'saved' | 'error', error)
  */
-export function createSaver(save, {delay = 600} = {}) {
+export function createSaver(save, {delay = 600, target = globalThis} = {}) {
   let dirty = {}, sending = null, running = null, timer;
   const waiting = () => Object.keys(dirty).length > 0;
 
@@ -105,6 +105,8 @@ export function createSaver(save, {delay = 600} = {}) {
       return running;
     },
   };
+  // 斷網存失敗的，網路回來就自己重送
+  target.addEventListener?.('online', () => saver.flush());
   return saver;
 }
 
@@ -181,16 +183,17 @@ export async function renderHealth(el, store, uid, {readOnly = false} = {}) {
     return h('div', {class: 'field'}, h('label', {for: id}, label), control, extra);
   }
 
-  /** 數字欄位。打的不是數字就標紅、不覆蓋原本的值 */
-  function figure(label, value, set, {blank = true} = {}) {
+  /** 數字欄位。打的不是數字就標紅、不覆蓋原本的值；positive：空白和 0 也不收 */
+  function figure(label, value, set, {positive = false} = {}) {
     const input = h('input', {type: 'text', inputmode: 'decimal', autocomplete: 'off', placeholder: '0'});
-    input.value = value || !blank ? String(value) : '';
+    input.value = value || positive ? String(value) : '';
     const warn = h('small', {class: 'warn', role: 'alert'});
     input.addEventListener('input', () => {
       const n = parseFigure(input.value);
-      input.setAttribute('aria-invalid', String(n === null));
-      warn.textContent = n === null ? '只能填數字，這格還沒存' : '';
-      if (n !== null) set(n);
+      const problem = n === null ? '只能填數字' : positive && !n ? '要大於 0' : '';
+      input.setAttribute('aria-invalid', String(Boolean(problem)));
+      warn.textContent = problem && `${problem}，這格還沒存`;
+      if (!problem) set(n);
     });
     input.addEventListener('change', () => saver?.flush());
     return field(label, input, warn);
@@ -211,17 +214,17 @@ export async function renderHealth(el, store, uid, {readOnly = false} = {}) {
     return field(label, input);
   }
 
-  /** 'YYYY-MM'；打到一半不套用。optional 才能清成空白 */
-  function month(label, value, set, {optional = false} = {}) {
+  /** 'YYYY-MM'；打到一半不套用。optional 才能清成空白；check 回傳不能套用的原因 */
+  function month(label, value, set, {optional = false, check = () => ''} = {}) {
     const input = h('input', {type: 'month', placeholder: 'YYYY-MM', min: '2000-01', max: '2099-12'});
     input.value = value ?? '';
     const warn = h('small', {class: 'warn', role: 'alert'});
     input.addEventListener('input', () => {
       const v = input.value.trim();
-      const ok = isMonth(v) || (optional && !v);
-      input.setAttribute('aria-invalid', String(!ok));
-      warn.textContent = ok ? '' : '月份格式像 2026-01，這格還沒存';
-      if (ok) set(v);
+      const problem = isMonth(v) || (optional && !v) ? check(v) : '月份格式像 2026-01';
+      input.setAttribute('aria-invalid', String(Boolean(problem)));
+      warn.textContent = problem && `${problem}，這格還沒存`;
+      if (!problem) set(v);
     });
     input.addEventListener('change', () => saver?.flush());
     return field(label, input, warn);
@@ -269,13 +272,13 @@ export async function renderHealth(el, store, uid, {readOnly = false} = {}) {
       commit('fixed');
     });
 
-    // 已經算進過去月份的金額不能直接蓋掉，要選從哪個月起改
-    const direct = readOnly || fresh.has(f.id) || !f.amount || f.startMonth >= thisMonth;
+    // 已經算進過去月份的金額和週期不能直接蓋掉，要選從哪個月起改
+    const direct = readOnly || fresh.has(f.id) || f.startMonth >= thisMonth;
     const amount = direct
       ? figure('每期金額', f.amount, n => set('amount', n))
       : changer(f);
-
-    const cycles = CYCLES.some(([n]) => n === f.cycleMonths) ? CYCLES : [...CYCLES, [f.cycleMonths, `每 ${f.cycleMonths} 個月`]];
+    const cycle = select('週期', f.cycleMonths, cycleOptions(f), v => set('cycleMonths', Number(v)));
+    if (!direct) cycle.querySelector('select').disabled = true;
     let armed = false;
     const remove = !readOnly && h('button', {type: 'button', class: 'btn danger', onclick: () => {
       if (!armed) {
@@ -295,23 +298,29 @@ export async function renderHealth(el, store, uid, {readOnly = false} = {}) {
         text('品項', f.name, v => set('name', v)),
         amount,
         grid(
-          select('週期', f.cycleMonths, cycles, v => set('cycleMonths', Number(v))),
+          cycle,
           category,
           typeBox,
           text('繳費方式', f.method, v => set('method', v)),
-          month('起始月', f.startMonth, v => set('startMonth', v)),
-          month('結束月（可空白）', f.endMonth, v => set('endMonth', v || null), {optional: true}),
+          month('起始月', f.startMonth, v => set('startMonth', v),
+            {check: v => f.endMonth && v > f.endMonth ? '起始月不能晚於結束月' : ''}),
+          month('結束月（可空白）', f.endMonth, v => set('endMonth', v || null),
+            {optional: true, check: v => v && v < f.startMonth ? '結束月不能早於起始月' : ''}),
           text('扣款時間', f.chargeNote, v => set('chargeNote', v), '例：每月 5 日'),
           text('到期時間', f.dueNote, v => set('dueNote', v))),
+        !readOnly && h('p', {class: 'note'}, ...phrases('改歸屬類別、類型、', '起始月、結束月，', '過去月份會一起改')),
         !readOnly && h('p', {class: 'note'}, ...phrases('不再繳了請填結束月；', '刪除會連過去月份一起拿掉')),
         remove));
   }
 
-  /** 「改金額」：舊的結束、新的開始 */
+  const cycleOptions = f => CYCLES.some(([n]) => n === f.cycleMonths)
+    ? CYCLES : [...CYCLES, [f.cycleMonths, `每 ${f.cycleMonths} 個月`]];
+
+  /** 「改金額或週期」：舊的結束、新的開始 */
   function changer(f) {
     const now = h('input', {type: 'text', readonly: true});
     now.value = money(f.amount);
-    let next = null, from = thisMonth;
+    let next = null, from = thisMonth, cycle = f.cycleMonths;
     const line = h('p', {class: 'msg bad', role: 'alert'});
     const nextBox = h('input', {type: 'text', inputmode: 'decimal', autocomplete: 'off'});
     nextBox.addEventListener('input', () => { next = nextBox.value.trim() ? parseFigure(nextBox.value) : null; });
@@ -319,22 +328,24 @@ export async function renderHealth(el, store, uid, {readOnly = false} = {}) {
     fromBox.value = from;
     fromBox.addEventListener('input', () => { from = fromBox.value.trim(); });
     const panel = h('div', {class: 'change', hidden: true},
-      grid(field('新的金額', nextBox), field('從哪個月起', fromBox)),
+      grid(field('新的金額', nextBox),
+        select('新的週期', cycle, cycleOptions(f), v => { cycle = Number(v); }),
+        field('從哪個月起', fromBox)),
       h('button', {type: 'button', class: 'btn', onclick: () => {
         if (next === null) return void (line.textContent = '請填新的金額');
         if (!isMonth(from)) return void (line.textContent = '月份格式像 2026-01');
         if (f.endMonth && f.endMonth < from) return void (line.textContent = '這項在那個月之前就結束了');
-        finance.fixed = changeFixed(finance.fixed, f.id, next, from);
+        finance.fixed = changeFixed(finance.fixed, f.id, next, from, cycle);
         commit('fixed');
         saver.flush();
         renderFixed();
         toast('改好了，之前的月份不變');
-      }}, '確定改金額'),
+      }}, '確定修改'),
       line);
     return h('div', {class: 'stack'},
       field('每期金額', now),
       !(f.endMonth && f.endMonth < thisMonth) && [ // 已結束的不用再改
-        h('button', {type: 'button', class: 'btn ghost', onclick: () => { panel.hidden = !panel.hidden; }}, '改金額'),
+        h('button', {type: 'button', class: 'btn ghost', onclick: () => { panel.hidden = !panel.hidden; }}, '改金額或週期'),
         panel]);
   }
 
@@ -415,7 +426,7 @@ export async function renderHealth(el, store, uid, {readOnly = false} = {}) {
         cash[key] = value;
         commit('savings');
       };
-      const rate = figure('匯率', cash ? cash.rate : RATES[currency], n => set('rate', n), {blank: false});
+      const rate = figure('匯率', cash ? cash.rate : RATES[currency], n => set('rate', n), {positive: true});
       if (currency === '台幣') rate.querySelector('input').disabled = true;
       return h('div', {class: 'cash'},
         grid(figure(`${currency}數額`, cash?.amount || 0, n => set('amount', n)), rate),

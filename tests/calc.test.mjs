@@ -111,3 +111,12 @@ test('changeFixed 跨年、原有結束月、起始月、已結束', () => {
   }
   assert.deepEqual(changeFixed(one({endMonth:'2026-03'}), 'a', 120, '2026-05'), one({endMonth:'2026-03'}));
 });
+test('changeFixed 改週期：只有新段落用新週期，過去月份不變', () => {
+  const fixed = [fx(12000,'☂️ 保險','必要',{id:'a',cycleMonths:12})];
+  const next = changeFixed(fixed, 'a', 12000, '2026-05', 1);
+  assert.deepEqual(next.map(f => [f.cycleMonths, f.amount]), [[12,12000],[1,12000]]);
+  const pay = ym => monthSummary([e(ym+'-01',1,'🍔 餐食','必要')], {...emptyFinance(), fixed: next}, ym).byCategory['☂️ 保險'];
+  assert.deepEqual([pay('2026-04'), pay('2026-05')], [1000, 12000]);
+  assert.equal(changeFixed(fixed, 'a', 5, '2026-05')[1].cycleMonths, 12); // 舊呼叫方式沿用原週期
+  assert.equal(changeFixed(fixed, 'a', 5, '2026-01', 6)[0].cycleMonths, 6);
+});

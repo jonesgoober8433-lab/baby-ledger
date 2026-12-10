@@ -107,13 +107,14 @@ export function goalStats({target, saved, monthly}) {
   };
 }
 
-/** 固定支出改金額：舊的結束在 ym 前一個月、新的從 ym 開始，過去月份不跟著變。回傳新陣列 */
-export function changeFixed(list, id, newAmount, ym) {
+/** 固定支出改金額（可一起改週期）：舊的結束在 ym 前一個月、新的從 ym 開始，過去月份不跟著變。回傳新陣列 */
+export function changeFixed(list, id, newAmount, ym, cycleMonths) {
   const [y, m] = ym.split('-').map(Number);
   const before = m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`;
   return list.flatMap(f => {
     if (f.id !== id || (f.endMonth && f.endMonth < ym)) return [f];
-    if (f.startMonth >= ym) return [{...f, amount: newAmount}];
-    return [{...f, endMonth: before}, {...f, id: crypto.randomUUID(), amount: newAmount, startMonth: ym}];
+    const next = {...f, amount: newAmount, cycleMonths: cycleMonths ?? f.cycleMonths};
+    if (f.startMonth >= ym) return [next];
+    return [{...f, endMonth: before}, {...next, id: crypto.randomUUID(), startMonth: ym}];
   });
 }

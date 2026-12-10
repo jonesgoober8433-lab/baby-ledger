@@ -70,3 +70,17 @@ test('自動存檔：一次只送一個，途中改的接著送', async () => {
 });
 
 test('renderHealth 有匯出', () => assert.equal(typeof renderHealth, 'function'));
+
+test('自動存檔：失敗後網路恢復就自動重送', async () => {
+  const target = new EventTarget(), calls = [];
+  let fail = true;
+  const saver = createSaver(async p => { calls.push(p); if (fail) throw new Error('沒網路'); }, {delay: 1000, target});
+  target.dispatchEvent(new Event('online'));
+  assert.equal(calls.length, 0); // 沒東西要存就不送
+  saver.queue('goals', [1]);
+  assert.equal(await saver.flush(), false);
+  fail = false;
+  target.dispatchEvent(new Event('online'));
+  await new Promise(r => setTimeout(r, 5));
+  assert.deepEqual([calls.length, saver.pending()], [2, {}]);
+});
