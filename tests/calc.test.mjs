@@ -90,6 +90,10 @@ test('CSV 不讓公式執行', () => {
   for (const s of ['+1','-1','@x','\tx','\rx']) assert.equal(csvCell(s), `"'${s}"`);
   assert.equal(csvCell('他說"好",ok'), '"他說""好"",ok"');
   assert.equal(csvCell(-5), '"-5"');
+  // 繞過手法：換行或空白開頭、陣列、全形符號
+  for (const s of ['\n=x', ' =x', '\u3000=x', ' \n +x', '\nabc', '＝x', '＋x', '－x', '＠x']) assert.equal(csvCell(s), `"'${s}"`);
+  assert.equal(csvCell(['=x']), `"'=x"`);
+  assert.equal(csvCell(' 午餐'), '" 午餐"');
 });
 test('changeFixed：舊的結束於前一個月，新的從 ym 開始', () => {
   const list = [fx(100,'🏠 生活','必要',{id:'a',name:'房租'}), fx(5,'📦 其他','想要',{id:'b'})];

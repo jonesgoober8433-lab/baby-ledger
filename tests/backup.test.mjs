@@ -41,6 +41,8 @@ test('下一個編號接在 Notion 最大號與後台已用的號碼之後', () 
 test('編號輸入：全形轉半形、補成三碼、空白＝清掉、其他不收', () => {
   assert.equal(parseNumber(' １２ '), '012');
   assert.equal(parseNumber('456'), '456');
+  assert.equal(parseNumber('0012'), '012');
+  assert.equal(parseNumber('012'), '012');
   assert.equal(parseNumber('  '), null);
   for (const bad of ['a@x.tw', '12a', '-1', '1234567']) assert.throws(() => parseNumber(bad), /數字/);
 });
@@ -99,4 +101,13 @@ test('不是管理員拿不到；找不到的會員直接失敗，不產生半�
   await assert.rejects(buildBackup(s, [a.uid, 'nobody']), /找不到/);
   await s.login('ming@x.tw', 'secret1');
   await assert.rejects(buildBackup(s, [a.uid]), /沒有權限/);
+});
+
+test('缺日期或時間的紀錄不會讓整個備份失敗', async () => {
+  const {s, a} = await setup();
+  const listMonths = s.listMonths;
+  s.listMonths = async uid => ({...await listMonths(uid),
+    壞資料: [{id: '8', kind: 'expense', amount: 1}, {id: '9', kind: 'expense', amount: 2}]});
+  const {csv} = await buildBackup(s, [a.uid]);
+  assert.equal(csv.slice(1).trimEnd().split('\r\n').length, 5);
 });

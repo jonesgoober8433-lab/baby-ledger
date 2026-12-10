@@ -19,7 +19,7 @@ export function parseNumber(input) {
   const text = String(input ?? '').normalize('NFKC').trim();
   if (!text) return null;
   if (!isNumber(text)) throw new Error('編號只能填數字（最多 6 碼）');
-  return text.padStart(3, '0');
+  return String(Number(text)).padStart(3, '0'); // 0012 和 012 是同一號
 }
 
 /** 匯出檔與後台上認人的標籤；沒編號的用 uid 前幾碼分開 */
@@ -30,7 +30,9 @@ export const exportLabel = member =>
 export const backupDays = (backupAt, now = Date.now()) =>
   backupAt ? Math.floor((now - backupAt) / DAY_MS) : null;
 
-const byTime = (a, b) => a.date.localeCompare(b.date) || a.createdAt - b.createdAt;
+/** 舊到新；缺欄位的紀錄也排得動，不讓整個備份失敗 */
+export const byTime = (a, b) => String(a.date ?? '').localeCompare(String(b.date ?? ''))
+  || (a.createdAt || 0) - (b.createdAt || 0);
 
 async function clientData(store, member) {
   const {uid, status, createdAt, consentAt} = member;
