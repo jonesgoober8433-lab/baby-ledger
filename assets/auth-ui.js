@@ -29,7 +29,7 @@ function page(root, ...children) {
   window.scrollTo(0, 0);
 }
 
-async function copyText(text) {
+export async function copyText(text) {
   try { await navigator.clipboard.writeText(text); return true; } catch {}
   // LINE／IG 內建瀏覽器常常沒有 clipboard，用舊方法再試一次
   const area = h('textarea', {class: 'offscreen', readonly: true});

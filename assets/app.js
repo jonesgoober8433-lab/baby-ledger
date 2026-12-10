@@ -10,6 +10,7 @@ import {renderRecord} from './record.js';
 import {renderMonth} from './month.js';
 import {renderCity} from './city-view.js';
 import {renderHealth} from './health.js';
+import {canInstall, shouldGuide, renderInstallGuide} from './install.js';
 
 const VIEWS = {
   record: renderRecord,
@@ -42,7 +43,9 @@ function showGuest(screen) {
 function show() {
   if (!member) {
     unlocked = counted = null;
-    return showGuest(local.get(HAS_ACCOUNT) ? 'login' : 'intro');
+    if (local.get(HAS_ACCOUNT)) return showGuest('login');
+    if (shouldGuide()) return renderInstallGuide(root, {config, done: show});
+    return showGuest('intro');
   }
   local.set(HAS_ACCOUNT, '1');
   const {uid} = member;
@@ -95,6 +98,7 @@ async function showCity(el, {store, member}) {
 }
 
 function renderSettings(el, {member}) {
+  const install = () => renderInstallGuide(root, {config, done: showShell});
   const locked = hasLock(member.uid);
   const first = pinInput('pin1'), second = pinInput('pin2');
   for (const input of [first, second]) input.addEventListener('input', () => { input.value = pinDigits(input.value); });
@@ -118,10 +122,12 @@ function renderSettings(el, {member}) {
     locked && h('button', {type: 'button', class: 'link', onclick: () => { clearLock(); redraw(); }}, '關閉密碼鎖'),
     line);
 
-  el.replaceChildren(
+  el.replaceChildren(...[
     h('h1', null, '設定'),
     form,
-    h('button', {type: 'button', class: 'btn ghost', onclick: logout}, '登出'));
+    canInstall() && h('button', {type: 'button', class: 'btn', onclick: install}, '📲 加到手機桌面'),
+    h('button', {type: 'button', class: 'btn ghost', onclick: logout}, '登出'),
+  ].filter(Boolean));
 }
 
 try {

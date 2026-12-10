@@ -6,7 +6,11 @@
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#F6F0E6">
 <title>寶寶記帳城</title>
-<link rel="icon" href="data:,">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="記帳城">
 <script>
   // 先套用上次選的深淺色，畫面才不會閃一下
   try { const t = localStorage.getItem('ledger-theme'); if (t) document.documentElement.dataset.theme = t; } catch {}
