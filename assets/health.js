@@ -63,6 +63,36 @@ export function indicatorRows(year, finance) {
   ].map(([label, how, text, ref]) => ({label, how, text, ref}));
 }
 
+// ----- 快速健檢：只填兩格，資料放在詳細版原本的欄位裡 -----
+
+export const QUICK_DEBT = '快速填寫';
+const emptyDebt = kind => ({kind, total: 0, remaining: 0, periodsLeft: 0, monthly: 0, rate: 0, note: ''});
+
+/** 詳細版有填就以詳細版為準（fromDetail），快速那格只顯示總額 */
+export function quickValues(finance) {
+  const asset = finance.assets.end, cash = finance.savings.end;
+  const total = list => list.reduce((sum, x) => sum + (x || 0), 0);
+  const detail = finance.liabilities.end.filter(d => d.kind !== QUICK_DEBT && (d.monthly || d.remaining));
+  return {
+    liquid: total([asset.fund, asset.stock, ...cash.map(c => c.amount * c.rate)]),
+    liquidFromDetail: Boolean(asset.fund || asset.stock || cash.some(c => c.currency !== '台幣' && c.amount)),
+    debt: total((detail.length ? detail : finance.liabilities.end).map(d => d.monthly)),
+    debtFromDetail: detail.length > 0,
+  };
+}
+
+export function setQuickLiquid(finance, amount) {
+  const cash = finance.savings.end.find(c => c.currency === '台幣');
+  if (cash) cash.amount = amount;
+  else finance.savings.end.push({currency: '台幣', amount, rate: 1});
+}
+
+export function setQuickDebt(finance, monthly) {
+  const list = finance.liabilities.end;
+  const rest = list.filter(d => d.kind !== QUICK_DEBT);
+  finance.liabilities.end = quickValues(finance).debtFromDetail ? rest : [...rest, {...emptyDebt(QUICK_DEBT), monthly}];
+}
+
 /**
  * 自動存檔：queue 後等一下合併送出，一次只送一個；失敗的留著下次一起送。
  * onState('saving' | 'saved' | 'error', error)
@@ -177,6 +207,11 @@ export async function renderHealth(el, store, uid, {readOnly = false} = {}) {
     update();
     return node;
   };
+
+  /** 同一個數字有兩個輸入框時，另一邊改了這邊跟著換（正在打字的不動） */
+  const mirror = (input, value) => outputs.push(() => {
+    if (globalThis.document?.activeElement !== input) input.value = value() ? String(value()) : '';
+  });
 
   const commit = key => {
     if (readOnly) return;
@@ -424,10 +459,13 @@ export async function renderHealth(el, store, uid, {readOnly = false} = {}) {
       let debt = finance.liabilities[when].find(d => d.kind === kind);
       const set = (key, value) => {
         if (!debt) {
-          debt = {kind, total: 0, remaining: 0, periodsLeft: 0, monthly: 0, rate: 0, note: ''};
+          debt = emptyDebt(kind);
           finance.liabilities[when].push(debt);
         }
         debt[key] = value;
+        if (debt.monthly || debt.remaining) {
+          finance.liabilities[when] = finance.liabilities[when].filter(d => d.kind !== QUICK_DEBT);
+        }
         commit('liabilities');
       };
       return h('details', {class: 'item'},
@@ -439,8 +477,9 @@ export async function renderHealth(el, store, uid, {readOnly = false} = {}) {
     };
 
     const cashItem = currency => {
-      let cash = finance.savings[when].find(c => c.currency === currency);
+      const found = () => finance.savings[when].find(c => c.currency === currency);
       const set = (key, value) => {
+        let cash = found();
         if (!cash) {
           cash = {currency, amount: 0, rate: RATES[currency]};
           finance.savings[when].push(cash);
@@ -448,11 +487,16 @@ export async function renderHealth(el, store, uid, {readOnly = false} = {}) {
         cash[key] = value;
         commit('savings');
       };
-      const rate = figure('匯率', cash ? cash.rate : RATES[currency], n => set('rate', n), {positive: true});
+      const rate = figure('匯率', found()?.rate ?? RATES[currency], n => set('rate', n), {positive: true});
       if (currency === '台幣') lock(rate.querySelector('input'), true);
+      const amountBox = () => {
+        const box = figure(`${currency}數額`, found()?.amount || 0, n => set('amount', n));
+        if (currency === '台幣') mirror(box.querySelector('input'), () => found()?.amount || 0);
+        return box;
+      };
       return h('div', {class: 'cash'},
-        grid(figure(`${currency}數額`, cash?.amount || 0, n => set('amount', n)), rate),
-        currency !== '台幣' && live(h('p', {class: 'note num'}), () => `換算台幣 ${money((cash?.amount || 0) * (cash?.rate || 0))}`));
+        grid(amountBox(), rate),
+        currency !== '台幣' && live(h('p', {class: 'note num'}), () => `換算台幣 ${money((found()?.amount || 0) * (found()?.rate || 0))}`));
     };
 
     return h('div', {class: 'stack', hidden: when !== 'start'},
@@ -568,6 +612,35 @@ export async function renderHealth(el, store, uid, {readOnly = false} = {}) {
   }, yearNav());
   outputs.push(charts.redraw);
 
+  // ----- 快速健檢 -----
+
+  const quickBox = (label, key, locked, set) => {
+    const box = figure(label, quickValues(finance)[key], set);
+    const input = box.querySelector('input');
+    const hint = h('small', {class: 'note'});
+    box.append(hint);
+    mirror(input, () => quickValues(finance)[key]);
+    const update = () => {
+      const off = quickValues(finance)[locked];
+      lock(input, off);
+      hint.textContent = off ? '已用下面詳細資料算出' : '';
+    };
+    outputs.push(update);
+    update();
+    return box;
+  };
+  const quickSection = h('section', {class: 'card stack'},
+    h('h2', null, '快速健檢'),
+    h('p', {class: 'note'}, ...phrases('填這 2 格就好，', '其他用你記的帳算')),
+    quickBox('① 存款＋可隨時賣的投資', 'liquid', 'liquidFromDetail', n => {
+      setQuickLiquid(finance, n);
+      commit('savings');
+    }),
+    quickBox('② 每月貸款還款合計', 'debt', 'debtFromDetail', n => {
+      setQuickDebt(finance, n);
+      commit('liabilities');
+    }));
+
   // ----- 存檔狀態 -----
 
   const state = h('p', {class: 'save-state', role: 'status'});
@@ -592,7 +665,9 @@ export async function renderHealth(el, store, uid, {readOnly = false} = {}) {
   el.replaceChildren(h('h1', null, '財務健檢'),
     h('div', {class: 'stack health'},
       !readOnly && offlineNote(),
-      charts.button, fixedSection, budgetSection, worthSection, goalSection, indicatorSection, tableSection, state,
+      quickSection, indicatorSection, charts.button,
+      h('h2', null, '想看更完整（選填）'),
+      fixedSection, budgetSection, worthSection, goalSection, tableSection, state,
       charts.dialog));
   refresh();
   // 上次沒存成功的，打開時直接顯示
