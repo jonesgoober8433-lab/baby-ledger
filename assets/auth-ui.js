@@ -1,0 +1,192 @@
+// 登入前的畫面（開通說明、註冊、登入）、等候開通、停用，以及 4 位數開啟鎖。
+import {h, phrases, local, themeButton, userLabel} from './dom.js';
+
+const CONSENT = ['我知道 Edward 看得到', '我在這裡填的所有內容，', '用於財務分析；', '我可以請他', '刪除我的資料。'];
+
+// ---------- 4 位數開啟鎖：只存在這支手機，防旁人偷看，不是加密 ----------
+const LOCK_KEY = 'ledger-lock';
+
+async function pinHash(uid, pin) {
+  const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`ledger-lock:${uid}:${pin}`));
+  return Array.from(new Uint8Array(bytes), b => b.toString(16).padStart(2, '0')).join('');
+}
+const readLock = () => { try { return JSON.parse(local.get(LOCK_KEY)); } catch { return null; } };
+
+export const hasLock = uid => readLock()?.uid === uid;
+export const clearLock = () => local.remove(LOCK_KEY);
+export const setLock = async (uid, pin) => local.set(LOCK_KEY, JSON.stringify({uid, hash: await pinHash(uid, pin)}));
+const checkLock = async (uid, pin) => readLock()?.hash === await pinHash(uid, pin);
+
+/** 手機打出的全形數字轉半形，只留數字 */
+export const pinDigits = value => value.normalize('NFKC').replace(/\D/g, '').slice(0, 4);
+export const pinInput = id => h('input', {id, class: 'pin', type: 'password', inputmode: 'numeric', autocomplete: 'off', maxlength: '4', placeholder: '請輸入'});
+
+// ---------- 共用 ----------
+function page(root, ...children) {
+  root.replaceChildren(h('main', {class: 'page'},
+    h('div', {class: 'topline'}, themeButton()),
+    ...children));
+  window.scrollTo(0, 0);
+}
+
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); return true; } catch {}
+  // LINE／IG 內建瀏覽器常常沒有 clipboard，用舊方法再試一次
+  const area = h('textarea', {class: 'offscreen', readonly: true});
+  area.value = text;
+  document.body.append(area);
+  area.select();
+  let ok = false;
+  try { ok = document.execCommand('copy'); } catch {}
+  area.remove();
+  return ok;
+}
+
+/** IG 連結＋一鍵複製訊息 */
+function askBox(config) {
+  const status = h('p', {class: 'msg', role: 'status'});
+  return h('section', {class: 'card'},
+    h('p', {class: 'label'}, '傳給 Edward 的訊息'),
+    h('p', {class: 'quote'}, ...phrases(...config.askText.split(/(?<=，)/))),
+    h('button', {type: 'button', class: 'btn', onclick: async () => {
+      const ok = await copyText(config.askText);
+      status.className = ok ? 'msg good' : 'msg bad';
+      status.textContent = ok ? '已複製，到 IG 貼上' : '請長按上面的字複製';
+    }}, '📋 一鍵複製訊息'),
+    status,
+    h('a', {class: 'btn ghost', href: config.ig, target: '_blank', rel: 'noopener'}, '打開 Edward 的 IG'));
+}
+
+function field(id, label, props) {
+  const input = h('input', {id, required: true, ...props});
+  return {input, nodes: [h('label', {for: id}, label), input]};
+}
+
+function passwordField(autocomplete) {
+  const input = h('input', {id: 'password', type: 'password', required: true, minlength: '6', autocomplete});
+  const eye = h('button', {type: 'button', class: 'eye', onclick: () => {
+    const show = input.type === 'password';
+    input.type = show ? 'text' : 'password';
+    eye.textContent = show ? '隱藏' : '顯示';
+  }}, '顯示');
+  return {input, nodes: [h('label', {for: 'password'}, '密碼（至少 6 個字）'), h('div', {class: 'pwbox'}, input, eye)]};
+}
+
+const messageLine = () => h('p', {class: 'msg', role: 'alert'});
+const say = (line, text, kind = 'bad') => { line.className = `msg ${kind}`; line.textContent = text; };
+
+/** 送出中把按鈕停用，連點兩下只會送一次 */
+function submitting(button, line, task) {
+  return async event => {
+    event.preventDefault();
+    if (button.disabled) return;
+    button.disabled = true;
+    say(line, '處理中…', '');
+    try { await task(); }
+    catch (error) { say(line, error.message); button.disabled = false; }
+  };
+}
+
+const demoNote = store => store.mode === 'demo' &&
+  h('p', {class: 'note'}, ...phrases('示範模式：', '資料只存在', '這個瀏覽器'));
+
+// ---------- 畫面 ----------
+export function renderIntro(root, {config, go}) {
+  page(root,
+    h('h1', null, config.appName),
+    h('p', {class: 'lead'}, ...phrases('10 秒記一筆，', '慢慢蓋出', '你的城市')),
+    h('ol', {class: 'steps'},
+      h('li', null, '複製下面的訊息'),
+      h('li', null, '到 IG 傳給 Edward'),
+      h('li', null, '註冊，等他開通')),
+    askBox(config),
+    h('button', {type: 'button', class: 'btn', onclick: () => go('register')}, '下一步：註冊'),
+    h('button', {type: 'button', class: 'link', onclick: () => go('login')}, '我有帳號，登入'));
+}
+
+export function renderRegister(root, {store, go}) {
+  const name = field('name', '姓名', {autocomplete: 'name', maxlength: '40'});
+  const email = field('email', 'Email', {type: 'email', autocomplete: 'username'});
+  const again = field('email2', '再輸入一次 Email', {type: 'email', autocomplete: 'off'});
+  const password = passwordField('new-password');
+  const agree = h('input', {type: 'checkbox', id: 'agree'});
+  const button = h('button', {class: 'btn', disabled: true}, '註冊');
+  const line = messageLine();
+  agree.addEventListener('change', () => { button.disabled = !agree.checked; });
+
+  const form = h('form', {class: 'card', onsubmit: submitting(button, line, async () => {
+    if (!agree.checked) throw new Error('請先勾選同意');
+    if (email.input.value.trim().toLowerCase() !== again.input.value.trim().toLowerCase()) {
+      throw new Error('兩次 Email 不一樣');
+    }
+    await store.register({name: name.input.value, email: email.input.value, password: password.input.value});
+  })},
+    ...name.nodes, ...email.nodes, ...again.nodes, ...password.nodes,
+    h('label', {class: 'agree', for: 'agree'}, agree, h('span', null, ...phrases(...CONSENT))),
+    button, line);
+
+  page(root,
+    h('h1', null, '註冊'),
+    form,
+    demoNote(store),
+    h('button', {type: 'button', class: 'link', onclick: () => go('intro')}, '回開通說明'),
+    h('button', {type: 'button', class: 'link', onclick: () => go('login')}, '我有帳號，登入'));
+}
+
+export function renderLogin(root, {store, go}) {
+  const email = field('email', 'Email', {type: 'email', autocomplete: 'username'});
+  const password = passwordField('current-password');
+  const button = h('button', {class: 'btn'}, '登入');
+  const line = messageLine();
+  const forgot = h('button', {type: 'button', class: 'link', onclick: async () => {
+    if (!email.input.value.trim()) return say(line, '先填 Email 再按一次');
+    try {
+      await store.resetPassword(email.input.value.trim());
+      say(line, '重設密碼信寄出了', 'good');
+    } catch (error) { say(line, error.message); }
+  }}, '忘記密碼？');
+
+  page(root,
+    h('h1', null, '登入'),
+    h('form', {class: 'card', onsubmit: submitting(button, line, async () => {
+      await store.login(email.input.value, password.input.value);
+    })}, ...email.nodes, ...password.nodes, button, line, forgot),
+    demoNote(store),
+    h('button', {type: 'button', class: 'link', onclick: () => go('intro')}, '還沒有帳號？看開通說明'));
+}
+
+export function renderWaiting(root, {config, member, logout}) {
+  page(root,
+    h('p', {class: 'badge'}, userLabel(member)),
+    h('h1', null, '等候開通'),
+    h('p', {class: 'lead'}, ...phrases('Edward 開通後', '就能開始記帳')),
+    askBox(config),
+    h('button', {type: 'button', class: 'btn', onclick: () => location.reload()}, '重新整理看看'),
+    h('button', {type: 'button', class: 'link', onclick: logout}, '登出'));
+}
+
+export function renderDisabled(root, {config, logout}) {
+  page(root,
+    h('h1', null, '帳號已停用'),
+    h('p', {class: 'lead'}, ...phrases('想繼續使用，', '請傳訊息給 Edward')),
+    h('a', {class: 'btn', href: config.ig, target: '_blank', rel: 'noopener'}, '打開 Edward 的 IG'),
+    h('button', {type: 'button', class: 'link', onclick: logout}, '登出'));
+}
+
+export function renderLock(root, {uid, unlock, logout}) {
+  const input = pinInput('pin');
+  const line = messageLine();
+  input.addEventListener('input', async () => {
+    input.value = pinDigits(input.value);
+    if (input.value.length < 4) return;
+    if (await checkLock(uid, input.value)) return unlock();
+    input.value = '';
+    say(line, '密碼不對，再試一次');
+  });
+  page(root,
+    h('h1', null, '輸入開啟密碼'),
+    h('form', {class: 'card', onsubmit: e => e.preventDefault()},
+      h('label', {for: 'pin'}, '4 位數'), input, line),
+    h('button', {type: 'button', class: 'link', onclick: logout}, '忘記了？登出重新登入'));
+  input.focus();
+}

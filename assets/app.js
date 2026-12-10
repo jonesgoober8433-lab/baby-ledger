@@ -1,0 +1,126 @@
+// 外殼：決定現在該顯示哪個畫面，登入後是三個分頁＋右上角財務健檢、設定。
+//
+// 每個分頁是一個 render(el, {store, member, config})，把內容畫進 el。
+// 之後的任務各自做成模組（record.js、month.js、city-view.js、health.js），
+// 在下面的 VIEWS 把佔位換掉即可。
+import config from '../config.js';
+import {createStore} from './store.js';
+import {h, phrases, userLabel, local, themeButton} from './dom.js';
+import {renderIntro, renderRegister, renderLogin, renderWaiting, renderDisabled, renderLock,
+  hasLock, setLock, clearLock, pinInput, pinDigits} from './auth-ui.js';
+
+const placeholder = title => el => el.replaceChildren(
+  h('h1', null, title), h('p', {class: 'lead'}, '這一頁還在蓋'));
+
+const VIEWS = {
+  record: placeholder('記一筆'),
+  month: placeholder('本月'),
+  city: placeholder('我的城市'),
+  health: placeholder('財務健檢'),
+  settings: renderSettings,
+};
+const TABS = [['record', '✏️', '記一筆'], ['month', '📒', '本月'], ['city', '🏡', '我的城市']];
+
+const root = document.getElementById('app');
+const HAS_ACCOUNT = 'ledger-has-account';
+let store, member = null;
+let tab = 'record';
+let unlocked = null; // 這次開啟已經解鎖的 uid
+let counted = null;  // 這次開啟已經記過「開啟次數」的 uid
+
+async function logout() {
+  clearLock();
+  tab = 'record';
+  await store.logout();
+}
+
+function showGuest(screen) {
+  const go = showGuest;
+  const render = {intro: renderIntro, register: renderRegister, login: renderLogin}[screen];
+  render(root, {store, config, go});
+}
+
+function show() {
+  if (!member) {
+    unlocked = counted = null;
+    return showGuest(local.get(HAS_ACCOUNT) ? 'login' : 'intro');
+  }
+  local.set(HAS_ACCOUNT, '1');
+  const {uid} = member;
+  if (unlocked !== uid && hasLock(uid)) {
+    return renderLock(root, {uid, logout, unlock: () => { unlocked = uid; show(); }});
+  }
+  unlocked = uid;
+  if (counted !== uid) {
+    counted = uid;
+    store.touchUsage(uid, {open: true}).catch(error => console.warn(error));
+  }
+  if (member.status === 'disabled') return renderDisabled(root, {config, logout});
+  if (member.status !== 'approved') return renderWaiting(root, {config, member, logout});
+  showShell();
+}
+
+function showShell() {
+  const view = h('main', {class: 'page', id: 'view'});
+  const headerButton = (id, text) => h('button', {type: 'button', class: 'icon-btn', 'data-tab': id, onclick: () => open(id)}, text);
+  const tabButton = ([id, icon, text]) => h('button', {type: 'button', 'data-tab': id, onclick: () => open(id)},
+    h('span', {class: 'tab-icon', 'aria-hidden': 'true'}, icon), h('span', null, text));
+  const header = h('header', {class: 'top'},
+    h('span', {class: 'badge'}, userLabel(member)),
+    h('div', {class: 'tools'}, themeButton(), headerButton('health', '健檢'), headerButton('settings', '設定')));
+  const nav = h('nav', {class: 'tabs'}, TABS.map(tabButton));
+
+  function open(id) {
+    tab = id;
+    for (const button of [...header.querySelectorAll('[data-tab]'), ...nav.children]) {
+      if (button.dataset.tab === id) button.setAttribute('aria-current', 'page');
+      else button.removeAttribute('aria-current');
+    }
+    const el = h('div');
+    view.replaceChildren(el);
+    VIEWS[id](el, {store, member, config});
+    window.scrollTo(0, 0);
+  }
+
+  root.replaceChildren(header, view, nav);
+  open(tab);
+}
+
+function renderSettings(el, {member}) {
+  const locked = hasLock(member.uid);
+  const first = pinInput('pin1'), second = pinInput('pin2');
+  for (const input of [first, second]) input.addEventListener('input', () => { input.value = pinDigits(input.value); });
+  const line = h('p', {class: 'msg', role: 'alert'});
+  const redraw = () => renderSettings(el, {member});
+
+  const form = h('form', {class: 'card', onsubmit: async event => {
+    event.preventDefault();
+    const fail = text => { line.className = 'msg bad'; line.textContent = text; };
+    if (first.value.length !== 4) return fail('請輸入 4 個數字');
+    if (first.value !== second.value) return fail('兩次不一樣');
+    if (!await setLock(member.uid, first.value)) return fail('這個瀏覽器無法儲存');
+    unlocked = member.uid;
+    redraw();
+  }},
+    h('h2', null, '開啟密碼鎖'),
+    h('p', {class: 'note'}, ...phrases(locked ? '已開啟。' : '可以不設。', '打開時要輸入，', '防旁人偷看')),
+    h('label', {for: 'pin1'}, locked ? '新的 4 位數' : '4 位數'), first,
+    h('label', {for: 'pin2'}, '再輸入一次'), second,
+    h('button', {class: 'btn'}, locked ? '換密碼' : '開啟密碼鎖'),
+    locked && h('button', {type: 'button', class: 'link', onclick: () => { clearLock(); redraw(); }}, '關閉密碼鎖'),
+    line);
+
+  el.replaceChildren(
+    h('h1', null, '設定'),
+    form,
+    h('button', {type: 'button', class: 'btn ghost', onclick: logout}, '登出'));
+}
+
+try {
+  document.title = config.appName;
+  store = await createStore(config);
+  store.onAuth(next => { member = next; show(); });
+} catch (error) {
+  console.error(error);
+  root.replaceChildren(h('p', {class: 'loading'}, '打不開，請重新整理或換瀏覽器'));
+}
